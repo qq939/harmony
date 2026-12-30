@@ -1,0 +1,265 @@
+<!doctype html>
+<!-- Harmony UI · Tools 知识库页：cloned from live harness 19081 (http://dimond.top:19081/, 13757 bytes, 2026-12-18).
+     Minimal additions only: normalize /api/tools items, open tools through same-origin /p/<name>/ proxy, ?token= compat layer.
+     Harness 19081 DOM/CSS/copy kept verbatim. See ui/README.md + ui/compare/. -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Tools 知识库 19081</title>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background: #0f1419; color: #e6e6e6; }
+body { display: flex; flex-direction: column; height: 100vh; padding-top: 46px; padding-bottom: 50px; }
+.top-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 200; display: flex; align-items: center; gap: 12px; padding: 8px 14px; height: 46px; background: #1a1f29; border-bottom: 1px solid #2a2f3a; }
+.top-bar .title { font-weight: 600; font-size: 14px; color: #fff; }
+.top-bar .badge { display: inline-block; padding: 2px 8px; margin-left: 8px; background: #3b82f6; color: #fff; font-size: 11px; border-radius: 4px; font-weight: 500; }
+.top-bar .current { margin-left: auto; font-size: 12px; color: #9ca3af; font-family: ui-monospace, Menlo, monospace; }
+.top-bar .current strong { color: #60a5fa; }
+.top-bar .actions { display: flex; gap: 6px; margin-left: 12px; }
+.top-bar button { background: #2a2f3a; color: #e6e6e6; border: 1px solid #3a3f4a; padding: 4px 10px; border-radius: 4px; font-size: 12px; cursor: pointer; }
+.top-bar button:hover { background: #3a3f4a; }
+.docs { flex: 0 0 auto; max-height: 40vh; overflow-y: auto; padding: 14px 18px; border-bottom: 1px solid #2a2f3a; }
+.doc-card { margin-bottom: 14px; border: 1px solid rgba(255,255,255,0.14); border-radius: 12px; padding: 14px; background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03)); }
+.doc-card h2 { font-size: 14px; margin-bottom: 10px; color: #fff; }
+.doc-body { color: #d1d5db; font-size: 13px; line-height: 1.6; }
+.doc-body h1 { font-size: 16px; margin: 12px 0 8px; color: #f0f0f0; }
+.doc-body h2 { font-size: 14px; margin: 14px 0 8px; color: #e0e0e0; }
+.doc-body h3 { font-size: 13px; margin: 12px 0 6px; color: #ccc; }
+.doc-body p { margin: 6px 0; }
+.doc-body code { background: #2a2f3a; padding: 2px 6px; border-radius: 3px; color: #60a5fa; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+.doc-body pre { background: #0f1419; padding: 12px 16px; border-radius: 6px; overflow-x: auto; margin: 10px 0; }
+.doc-body pre code { background: none; padding: 0; }
+.doc-body table { border-collapse: collapse; width: 100%; margin: 10px 0; }
+.doc-body th, .doc-body td { border: 1px solid #2a2f3a; padding: 6px 10px; text-align: left; }
+.doc-body th { background: #2a2f3a; color: #ccc; font-weight: 500; }
+.doc-body ul, .doc-body ol { padding-left: 22px; margin: 6px 0; }
+.doc-body li { margin: 3px 0; }
+.frame-wrap { flex: 1 1 auto; position: relative; min-height: 0; overflow: hidden; }
+iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; display: none; }
+iframe.active { display: block; }
+.welcome { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px; color: #9ca3af; text-align: center; padding: 24px; }
+.welcome h1 { color: #e6e6e6; font-size: 22px; font-weight: 500; }
+.welcome p { font-size: 14px; max-width: 520px; line-height: 1.6; }
+.welcome code { background: #2a2f3a; padding: 2px 6px; border-radius: 4px; color: #60a5fa; font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+.doc-viewer { position: absolute; inset: 0; overflow-y: auto; padding: 20px 28px; background: #1a1f29; color: #d1d5db; font-size: 14px; line-height: 1.7; display: none; }
+.doc-viewer.active { display: block; }
+.bottom-bar { position: fixed; bottom: 0; left: 0; right: 0; z-index: 200; background: #1a1f29; border-top: 1px solid #2a2f3a; padding: 8px 14px; }
+.bottom-bar-inner { display: flex; align-items: center; gap: 10px; overflow-x: auto; }
+.bottom-bar .label { font-size: 12px; color: #9ca3af; flex-shrink: 0; font-weight: 500; }
+.pills { display: flex; gap: 6px; flex-wrap: nowrap; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; background: #2a2f3a; border: 1px solid #3a3f4a; border-radius: 999px; font-size: 12px; color: #d1d5db; cursor: pointer; white-space: nowrap; }
+.pill:hover { background: #3a3f4a; }
+.pill.active { background: #3b82f6; color: #fff; border-color: #3b82f6; }
+.pill .dot { width: 6px; height: 6px; border-radius: 50%; background: #10b981; flex-shrink: 0; }
+.pill .port { font-size: 10px; opacity: .7; font-family: ui-monospace, Menlo, monospace; }
+.empty-hint { color: #6b7280; font-size: 12px; padding: 4px 0; }
+</style>
+</head>
+<body>
+<div class="top-bar">
+  <div class="title">Tools 知识库 <span class="badge">19081-19999</span></div>
+  <div class="current" id="currentTarget">选择一个工具查看</div>
+  <div class="actions">
+    <button id="btnDoc" type="button">Docs</button>
+    <button id="btnReload" type="button">Reload</button>
+  </div>
+</div>
+
+<div class="docs">
+  <section class="doc-card">
+    <h2>Hub 公共接口文档</h2>
+    <div class="doc-body" id="hubApiDoc"></div>
+  </section>
+  <section class="doc-card">
+    <h2>示例工具：OBS 图床（注册范本）</h2>
+    <div class="doc-body" id="exampleDoc"></div>
+  </section>
+</div>
+
+<div class="frame-wrap">
+  <iframe id="frame" title="tool ui" allow="clipboard-read; clipboard-write"></iframe>
+  <div class="welcome" id="welcome">
+    <h1>Tools 知识库</h1>
+    <p>选择一个工具查看其功能和文档。端口范围 <code>19081-19999</code> 为 Harness 工具类（MCP 服务器）保留端口。</p>
+    <p>当前注册的工具显示在底部标签栏中，点击加载工具的 Web 界面，点击 <code>Docs</code> 按钮查看工具文档。</p>
+  </div>
+  <div class="doc-viewer" id="docViewer"></div>
+</div>
+
+<div class="bottom-bar">
+  <div class="bottom-bar-inner">
+    <span class="label">Tools:</span>
+    <div class="pills" id="pills"><span class="empty-hint">loading...</span></div>
+  </div>
+</div>
+
+<script>
+const API = '/api/tools';
+// ===== Harmony additions (minimal; harness 19081 页 DOM/CSS/JS 其余逐字保留) =====
+// Harmony 工具页：/tools → ui/tools.html；工具列表 GET /api/tools；工具 iframe 走同源代理 /p/<name>/。
+const PAGE_TOKEN = new URLSearchParams(location.search).get("token") || "";
+function withToken(url) {
+  if (!PAGE_TOKEN) return url;
+  return url + (url.indexOf("?") >= 0 ? "&" : "?") + "token=" + encodeURIComponent(PAGE_TOKEN);
+}
+// 与主控制面板一致的 token 兼容层：仅当 URL 带 ?token= 时给同源 /api/* 与 /p/* 附带 token；无鉴权/已有 cookie 时无副作用。
+(function () {
+  if (!PAGE_TOKEN) return;
+  const nativeFetch = window.fetch.bind(window);
+  window.fetch = function (input, init) {
+    try {
+      const raw = typeof input === "string" ? input : (input && input.url) || "";
+      const u = new URL(raw, location.href);
+      if (u.origin === location.origin && (u.pathname.indexOf("/api/") === 0 || u.pathname.indexOf("/p/") === 0)) {
+        if (!u.searchParams.has("token")) u.searchParams.set("token", PAGE_TOKEN);
+        const opts = Object.assign({}, init || {});
+        const headers = new Headers(opts.headers || (input && input.headers) || {});
+        if (!headers.has("X-Control-Token")) headers.set("X-Control-Token", PAGE_TOKEN);
+        opts.headers = headers;
+        return nativeFetch(u.pathname + u.search, opts);
+      }
+    } catch (err) {}
+    return nativeFetch(input, init);
+  };
+})();
+const HUB_API_DOC = "# Hub 公共接口文档\n\nHub 位于 `19081`，是所有工具的统一对接入口。已注册工具通过 `http://dimond.top:19xxx`（xxx 为该容器卡片分配的宿主机端口）对外提供服务。\n\n## 功能性接口\n\n- `GET /api/tools` — 列出所有已注册工具\n- `POST /api/tools` — 注册一个工具（完整记录或简化记录）\n- `GET /api/tools/{name}` — 查询单个工具详情\n- `DELETE /api/tools/{name}` — 注销工具\n- `GET /p/{name}/` — 同源代理到该工具的 Web UI（`http://dimond.top:19xxx`）\n- `GET /` — 本首页（工具知识库 + 文档）\n\n## 注册格式（POST /api/tools）\n\n完整记录（推荐，供 tools 下项目 / 容器卡片直接注册）：\n\n```json\n{\n  \"name\": \"obs\",\n  \"display_name\": \"OBS 图床\",\n  \"description\": \"文件托管、断点续传、公告板服务\",\n  \"doc_md\": \"# OBS 图床 ...\",\n  \"port\": 19082\n}\n```\n\n简化记录（供 control 面板根据容器信息派生）：\n\n```json\n{\n  \"container_name\": \"19082-writer\",\n  \"host_port\": 19082,\n  \"agent_type\": \"claude\",\n  \"description\": \"一句话描述\"\n}\n```\n\n## 调用示例\n\n```bash\n# 列出所有工具\ncurl http://dimond.top:19081/api/tools\n\n# 查询单个工具\ncurl http://dimond.top:19081/api/tools/obs\n\n# 容器卡片之间的调用统一走 http://dimond.top:19xxx\ncurl http://dimond.top:19xxx/emails/?limit=5\n```\n";
+const EXAMPLE_DOC = "# OBS 图床 / 存储桶服务（示例注册范本）\n\n> 这是 tools 下项目的标准注册格式。已注册工具的对外调用地址统一为 `http://dimond.top:19xxx`（xxx 为该容器卡片分配的宿主机端口）。\n\n## 功能概览\n\n| 功能 | 说明 |\n|------|------|\n| 文件上传 | Web UI 拖拽/粘贴上传、表单上传、PUT 流式上传 |\n| 断点续传 | SHA256 秒传 + 分片上传 + 自动合并 |\n| 文件下载 | 支持 Range 分片下载、流式下载 |\n| 公告板 | WebSocket 实时同步、多人协作编辑、保存为文件 |\n\n## API 端点\n\n| 方法 | 路径 | 说明 |\n|------|------|------|\n| GET | `/` | Web UI 文件管理器 |\n| PUT | `/{filename}` | 流式上传文件 |\n| DELETE | `/{filename}` | 删除文件 |\n| GET | `/{filename}` | 下载文件（支持 Range） |\n| POST | `/upload/init` | 初始化断点续传会话 |\n| PUT | `/upload/chunk/{upload_id}/{index}` | 上传分片 |\n| POST | `/upload/complete/{upload_id}` | 合并分片完成上传 |\n| WS | `/ws` | 公告板 WebSocket |\n| GET | `/notice` | 获取公告板内容 |\n| POST | `/notice` | 更新公告板内容 |\n| POST | `/save_notice` | 保存公告板为文件 |\n\n## 使用示例\n\n```bash\n# 上传文件\ncurl --upload-file file.txt http://dimond.top:19xxx/file.txt\n\n# 下载文件\ncurl http://dimond.top:19xxx/file.txt -o file.txt\n\n# 初始化断点续传\ncurl -X POST http://dimond.top:19xxx/upload/init \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"filename\":\"a.bin\",\"size\":1048576,\"hash\":\"...\",\"chunk_size\":1048576,\"total_chunks\":1}'\n```\n";
+let current = null;
+let showDoc = false;
+
+function renderMarkdown(md) {
+  if (!md) return '<p>暂无文档</p>';
+  let html = (md || '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/```(\w*)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/^#### (.+)$/gm, '<h4>$1</h4>')
+    .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+    .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+    .replace(/^# (.+)$/gm, '<h1>$1</h1>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/^\|(.+)\|$/gm, function(line) {
+      const cells = line.split('|').filter(c => c.trim()).map(c => c.trim());
+      const isSep = cells.every(c => /^[-:]+$/.test(c));
+      if (isSep) return '<!--sep-->';
+      return '<tr>' + cells.map(c => '<td>' + c + '</td>').join('') + '</tr>';
+    })
+    .replace(/(<tr>[\s\S]*?<\/tr>)\n<!--sep-->\n(<tr>[\s\S]*?<\/tr>(?:\n<tr>[\s\S]*?<\/tr>)*)/g, '<table><thead>$1</thead><tbody>$2</tbody></table>')
+    .replace(/^- (.+)$/gm, '<li>$1</li>')
+    .replace(/(<li>[\s\S]*?<\/li>)/g, m => '<ul>' + m + '</ul>')
+    .replace(/\n\n/g, '</p><p>')
+    .replace(/\n/g, '<br>');
+  html = '<p>' + html + '</p>';
+  return html.replace(/<p><\/p>/g, '').replace(/<ul>\s*<\/ul>/g, '').replace(/<table>\s*<\/table>/g, '');
+}
+
+async function load() {
+  try {
+    const res = await fetch(API);
+    const raw = await res.text();
+    let data = null;
+    try { data = raw ? JSON.parse(raw) : null; } catch (e) { data = null; }
+    if (!res.ok || !data || data.error) {
+      const snippet = (raw || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+      throw new Error((data && data.error) || ("HTTP " + res.status + (snippet ? " — " + snippet : "")));
+    }
+    // Harmony: 归一化后端 registry 记录（name/tool_name、port/host_port；工具通过 /p/<name>/ 代理打开）
+    const items = (data.items || []).map(it => {
+      const nm = it.name || it.tool_name || "";
+      return Object.assign({}, it, {
+        name: nm,
+        tool_name: it.tool_name || nm,
+        display_name: it.display_name || it.name || nm,
+        port: it.port || it.host_port || 0,
+        host_port: it.host_port || it.port || 0,
+        description: it.description || "",
+        doc_md: it.doc_md || "",
+        proxy: "/p/" + encodeURIComponent(nm) + "/",
+      });
+    });
+    render(items);
+  } catch (e) {
+    const msg = String(e && e.message ? e.message : e).replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    document.getElementById('pills').innerHTML = '<span class="empty-hint">failed to load: ' + msg + '</span>';
+  }
+}
+
+function render(items) {
+  const wrap = document.getElementById('pills');
+  if (!items.length) {
+    wrap.innerHTML = '<span class="empty-hint">没有注册的工具</span>';
+    return;
+  }
+  wrap.innerHTML = '';
+  items.sort((a, b) => (a.port || 0) - (b.port || 0));
+  items.forEach(it => {
+    const pill = document.createElement('div');
+    pill.className = 'pill' + (current && current.name === it.name ? ' active' : '');
+    pill.dataset.name = it.name;
+    pill.innerHTML = '<span class="dot"></span><span>' + (it.display_name || it.name) + '</span><span class="port">:' + (it.port || '?') + '</span>';
+    pill.onclick = () => select(it);
+    wrap.appendChild(pill);
+  });
+}
+
+function select(item) {
+  current = item;
+  showDoc = false;
+  updateDocButton();
+  const frame = document.getElementById('frame');
+  const welcome = document.getElementById('welcome');
+  const docViewer = document.getElementById('docViewer');
+  docViewer.classList.remove('active');
+  frame.classList.remove('active');
+  welcome.style.display = 'flex';
+  document.getElementById('currentTarget').innerHTML = '<strong>' + (item.display_name || item.name) + '</strong> &rarr; :' + (item.port || '?') + ' | ' + (item.description || '');
+  document.querySelectorAll('.pill').forEach(p => p.classList.toggle('active', p.dataset.name === item.name));
+  if (item.proxy || item.name || item.port) {
+    welcome.style.display = 'none';
+    frame.classList.add('active');
+    // Harmony: 通过同源代理 /p/<name>/ 打开工具（harness 原为 http://dimond.top:<port>/）
+    frame.src = withToken(item.proxy || ('/p/' + encodeURIComponent(item.name) + '/'));
+  } else {
+    welcome.querySelector('h1').textContent = '该工具未记录宿主机端口';
+    welcome.querySelector('p').textContent = '请先在 Control 面板容器卡片上勾选「注册」，由 control 写入宿主机端口后即可预览。';
+  }
+}
+
+function showDocumentation() {
+  if (!current) return;
+  if (!current.doc_md) { alert('该工具没有提供文档'); return; }
+  showDoc = true;
+  updateDocButton();
+  const frame = document.getElementById('frame');
+  frame.classList.remove('active');
+  document.getElementById('welcome').style.display = 'none';
+  const docViewer = document.getElementById('docViewer');
+  docViewer.classList.add('active');
+  docViewer.innerHTML = renderMarkdown(current.doc_md);
+}
+
+function updateDocButton() {
+  const btn = document.getElementById('btnDoc');
+  btn.textContent = showDoc ? 'Docs (ON)' : 'Docs';
+}
+
+document.getElementById('btnReload').onclick = () => {
+  if (showDoc && current) showDocumentation();
+  else if (current && (current.proxy || current.name || current.port)) { const f = document.getElementById('frame'); f.src = f.src; }
+};
+document.getElementById('btnDoc').onclick = () => {
+  if (showDoc) { showDoc = false; updateDocButton(); select(current); }
+  else showDocumentation();
+};
+
+// 初始化：渲染公共接口文档 + 示例工具文档
+document.getElementById('hubApiDoc').innerHTML = renderMarkdown(HUB_API_DOC);
+document.getElementById('exampleDoc').innerHTML = renderMarkdown(EXAMPLE_DOC);
+
+load();
+setInterval(load, 10000);
+</script>
+</body>
+</html>

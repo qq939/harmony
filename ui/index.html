@@ -1,0 +1,1774 @@
+<!doctype html>
+<!-- Harmony UI · cloned verbatim from live harness control panel http://dimond.top:19080/?token=CHANGE_ME (snapshot 2026-12-20, 65747 bytes).
+     Only addition: LLM Hub toggle (create row + expanded card row). See ui/README.md + ui/compare/align20261220/. -->
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>harmony</title>
+    <style>
+      :root {
+        --bg: #070A10;
+        --panel: rgba(255,255,255,0.06);
+        --line: rgba(255,255,255,0.14);
+        --text: rgba(255,255,255,0.92);
+        --muted: rgba(255,255,255,0.62);
+        --ok: #3AE374;
+        --warn: #FFC048;
+        --bad: #FF4D4D;
+        --shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        color: var(--text);
+        background:
+          radial-gradient(1200px 700px at 20% -10%, rgba(58, 227, 116, 0.10), transparent 60%),
+          radial-gradient(900px 600px at 110% 10%, rgba(255, 192, 72, 0.10), transparent 55%),
+          radial-gradient(900px 700px at 55% 120%, rgba(124, 92, 255, 0.13), transparent 55%),
+          var(--bg);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background: linear-gradient(to bottom, rgba(7,10,16,0.92), rgba(7,10,16,0.55));
+        backdrop-filter: blur(14px);
+        border-bottom: 1px solid var(--line);
+      }
+      .wrap { padding: 16px 18px; max-width: 1440px; margin: 0 auto; }
+      h1 { margin: 0; font-size: 18px; }
+      .sub { margin-top: 8px; color: var(--muted); font-size: 12px; }
+      .panel {
+        margin-top: 14px;
+        border: 1px solid rgba(255,255,255,0.13);
+        border-radius: 14px;
+        background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03));
+        box-shadow: var(--shadow);
+        padding: 14px;
+      }
+      .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+      .param-inline { display:flex; align-items:center; gap:6px; color:var(--muted); font-size:12px; white-space:nowrap; }
+      .param-inline input[type=checkbox] { width:16px; height:16px; min-width:auto; padding:0; }
+      select, input, button {
+        border-radius: 10px;
+        border: 1px solid rgba(255,255,255,0.16);
+        background: rgba(0,0,0,0.30);
+        color: var(--text);
+        padding: 10px 12px;
+        font-size: 12px;
+        font-family: inherit;
+      }
+      input { min-width: 220px; }
+      button { cursor: pointer; background: rgba(255,255,255,0.08); }
+      button:hover { background: rgba(255,255,255,0.12); }
+      .grid {
+        margin-top: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .card {
+        border: 1px solid rgba(255,255,255,0.13);
+        border-radius: 14px;
+        overflow: hidden;
+        background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03));
+        box-shadow: var(--shadow);
+        transition: border-color 0.2s, box-shadow 0.2s;
+      }
+      .card:focus-within {
+        outline: none;
+      }
+      @keyframes card-blink {
+        0%, 100% { border-color: rgba(255,255,255,0.13); box-shadow: var(--shadow); }
+        50% { border-color: #FF6B6B; box-shadow: 0 0 16px rgba(255,107,107,0.6), var(--shadow); }
+      }
+      .card.blink-card {
+        border-color: #FF6B6B;
+        box-shadow: 0 0 16px rgba(255,107,107,0.35), var(--shadow);
+      }
+      .card.collapsed .card-body { display: none; }
+      .collapse-btn { background: none; border: none; color: #888; cursor: pointer; font-size: 12px; padding: 4px; }
+      .card-head {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        align-items: center;
+        padding: 12px;
+        border-bottom: 1px solid rgba(255,255,255,0.11);
+      }
+      .status-light {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        margin-left: 6px;
+        cursor: pointer;
+        transition: background 0.3s, box-shadow 0.3s;
+        vertical-align: middle;
+        flex-shrink: 0;
+      }
+      .status-light.idle { background: #3AE374; box-shadow: 0 0 6px rgba(58,227,116,0.6); }
+      .status-light.thinking { background: #FFD700; box-shadow: 0 0 8px rgba(255,215,0,0.7); animation: pulse-thinking 0.8s ease-in-out infinite; }
+      .status-light.done { background: #FF6B6B; box-shadow: 0 0 10px rgba(255,107,107,0.7); }
+      .status-light.stuck { background: #FF3B30; box-shadow: 0 0 12px rgba(255,59,48,0.9); animation: pulse-thinking 1s ease-in-out infinite; }
+      .status-light.timeout { background: #FF3B30; box-shadow: 0 0 12px rgba(255,59,48,0.9); animation: pulse-thinking 1s ease-in-out infinite; }
+      .status-light.limit { background: #FF3B30; box-shadow: 0 0 12px rgba(255,59,48,0.9); animation: pulse-thinking 1s ease-in-out infinite; }
+      .alert-badge { display: inline-block; padding: 0 6px; border-radius: 8px; background: #ffebee; color: #c62828;
+                      font-size: 11px; font-weight: 600; cursor: help; border: 1px solid #ffcdd2; }
+      @keyframes pulse-thinking {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.4; }
+      }
+      .meta { color: var(--muted); font-size: 11px; }
+.cost-badge { display: inline-block; padding: 0 5px; border-radius: 8px; background: #e8f5e9; color: #2e7d32; font-size: 11px; cursor: help; }
+.git-remote-warn { color: #c62828; font-size: 11px; cursor: help; white-space: nowrap; }
+      .profile-popup {
+        position: fixed;
+        z-index: 9999;
+        background: #1a1a2e;
+        border: 1px solid rgba(255,255,255,0.2);
+        border-radius: 8px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.6);
+        min-width: 160px;
+        overflow: hidden;
+      }
+      .profile-popup div {
+        padding: 8px 14px;
+        font-size: 12px;
+        cursor: pointer;
+        color: #ccc;
+        border-bottom: 1px solid rgba(255,255,255,0.08);
+      }
+      .profile-popup div:hover { background: rgba(58,227,116,0.15); color: #fff; }
+      .profile-popup div.active { color: #3AE374; font-weight: 600; }
+      .profile-popup .model-info {
+        padding: 8px 14px 6px 14px;
+        cursor: default;
+        max-width: 460px;
+        border-bottom: 1px solid rgba(255,255,255,0.18);
+      }
+      .profile-popup .model-info:hover { background: none; }
+      .profile-popup .model-info .row {
+        padding: 0;
+        border-bottom: none;
+        font-size: 11px;
+        line-height: 1.5;
+        cursor: default;
+        color: #ddd;
+        display: flex;
+        gap: 6px;
+      }
+      .profile-popup .model-info .row:hover { background: none; }
+      .profile-popup .model-info .row .k { color: var(--muted); min-width: 84px; flex: none; }
+      .profile-popup .model-info .row .v { word-break: break-all; }
+      .profile-popup .model-info .row.warn { color: #FFB86C; }
+      .profile-popup .model-info .row.warn .k { color: #FFB86C; }
+      .profile-popup .model-info .row.dim .k,
+      .profile-popup .model-info .row.dim .v { color: #8b93a7; }
+      .profile-popup .model-info .sub {
+        padding: 7px 0 2px 0;
+        border-bottom: none;
+        font-size: 11px;
+        font-weight: 600;
+        color: #FFB86C;
+      }
+      .profile-popup .model-info .sub:hover { background: none; }
+      .profile-popup .model-info .head {
+        padding: 0 0 4px 0;
+        border-bottom: none;
+        font-size: 12px;
+        font-weight: 600;
+        color: #3AE374;
+      }
+      .profile-popup .model-info .head:hover { background: none; }
+      .profile-popup .model-hint {
+        padding: 6px 14px;
+        font-size: 10px;
+        color: var(--muted);
+        cursor: default;
+        border-bottom: 1px solid rgba(255,255,255,0.08);
+      }
+      .profile-popup .model-hint:hover { background: none; }
+      .task-modal {
+        display: none; position: fixed; inset: 0; z-index: 10000;
+        background: rgba(0,0,0,0.6); align-items: center; justify-content: center;
+      }
+      .task-dialog {
+        width: min(860px, 92vw); max-height: 86vh; display: flex; flex-direction: column;
+        background: #1a1a2e; border: 1px solid rgba(255,255,255,0.2); border-radius: 10px;
+        box-shadow: 0 8px 40px rgba(0,0,0,0.7); padding: 12px 14px; gap: 8px;
+      }
+      .task-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+      .task-head #task-title { font-size: 13px; font-weight: 600; color: #3AE374; }
+      .task-status { font-size: 11px; color: var(--muted); }
+      .task-dialog textarea {
+        flex: 1; min-height: 320px; resize: vertical; font-size: 12px; line-height: 1.5;
+        font-family: Menlo, Monaco, "Courier New", monospace;
+        background: #101024; color: #e6e6e6; border: 1px solid rgba(255,255,255,0.18);
+        border-radius: 6px; padding: 10px;
+      }
+      .task-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .task-actions button { padding: 5px 14px; }
+      .task-hint { font-size: 11px; color: var(--muted); }
+      .cmd-bar .img-preview {
+        width: 56px; height: 56px; object-fit: cover; border-radius: 6px;
+        border: 1px solid rgba(58,227,116,0.6); cursor: pointer;
+      }
+      .cmd-bar .img-remove { background: #7f1d1d; border-color: #991b1b; }
+      .git-tools {
+        display: none;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-left: 0;
+      }
+      .actions { display:flex; flex-wrap:wrap; gap:8px; padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+      /* 注册/端口按钮复用默认 button 样式，仅"已注册"态为绿色 */
+      .register-btn[data-registered="1"] { background: #16a34a; color: #fff; border-color: #15803d; }
+      .register-btn[data-registered="1"]:hover { background: #15803d; }
+      .cmd-bar {
+        display: flex;
+        gap: 8px;
+        padding: 10px 12px;
+        border-bottom: 1px solid rgba(255,255,255,0.08);
+      }
+      .cmd-mode {
+        width: 110px;
+      }
+      .cmd-input {
+        flex: 1;
+        min-width: 120px;
+      }
+      pre {
+        margin: 0;
+        padding: 12px;
+        height: calc(20 * 1.35em);
+        overflow: auto;
+        font-size: 12px;
+        line-height: 1.35;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .status-running { color: var(--ok); }
+      .status-other { color: var(--warn); }
+      .small { color: var(--muted); font-size: 11px; margin-left: 8px; }
+      /* ===== Harmony addition: LLM Hub toggle only (everything above is harness CSS verbatim) ===== */
+      .create-llm-hub { cursor: pointer; user-select: none; }
+      .create-llm-hub input[type=checkbox] { accent-color: #3AE374; cursor: pointer; }
+      .llm-hub-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.08); color: var(--muted); font-size: 12px; }
+      .llm-hub-row .param-inline { color: var(--text); cursor: pointer; user-select: none; }
+      .llm-hub-row input[type=checkbox] { accent-color: #3AE374; cursor: pointer; }
+      .llm-hub-row input[type=checkbox]:disabled { cursor: progress; opacity: 0.6; }
+      .llm-hub-state { display: inline-block; padding: 1px 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.16); font-size: 11px; white-space: nowrap; }
+      .llm-hub-state.on { color: var(--ok); border-color: rgba(58,227,116,0.5); background: rgba(58,227,116,0.10); }
+      .llm-hub-state.off { color: var(--muted); }
+      .llm-hub-msg { font-size: 11px; color: var(--muted); }
+      .llm-hub-msg.err { color: #FF6B6B; }
+    </style>
+  <script src="/static/ports.js?v=4"></script>
+</head>
+  <body>
+    <header>
+      <div class="wrap">
+        <div style="display:flex;align-items:center;gap:20px;margin-bottom:12px;">
+          <h1 id="harnessLogo" style="margin:0;cursor:pointer;user-select:none;" title="点击切换配置模板">harmony</h1>
+          <div style="display:flex;align-items:center;gap:6px;" title="思考程度：保存到配置，重启卡片后生效">
+            <span style="font-size:12px;opacity:.85;">思考</span>
+            <select id="thinkingLevel" style="padding:6px 8px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);border-radius:4px;color:#fff;">
+              <option value="high">高</option>
+              <option value="medium">中</option>
+              <option value="low">低</option>
+            </select>
+            <span id="thinkingHint" style="font-size:11px;opacity:.7;white-space:nowrap;"></span>
+          </div>
+          <span style="flex:1;"></span>
+          <label class="param-inline" for="cpuCores" title="vCPU 核数：1-24 的正整数，默认 4" style="gap:8px;">
+            vCPU 核数
+            <input id="cpuCores" type="number" min="1" max="24" step="1" value="4" style="padding:6px 8px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);border-radius:4px;color:#fff;width:90px;min-width:90px;">
+          </label>
+        </div>
+        <div class="sub">创建类型：容器卡片（默认，docker 容器，接入 LLM Hub）/ native卡片（hub 内进程）；端口 20081-20999 递增，卡名格式：端口号-名称。</div>
+        <div id="exclusiveRuleBanner" style="margin-top:10px;padding:10px 12px;border:1px solid rgba(255,192,72,0.65);border-radius:10px;background:rgba(255,192,72,0.14);color:#FFC048;font-size:13px;font-weight:700;">规则：harmony 排他激活——一次只能激活一张卡，激活新卡会停掉当前卡；harness 不排他。</div>
+        <div class="panel">
+          <div class="row">
+            <select id="agentType"></select>
+            <input id="agentName" placeholder="输入容器名称（例如 writer）" />
+            <button id="createBtn">一键创建</button>
+            <span class="small" id="notice"></span>
+          </div>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+                  <style>#dashState,#dashModel{white-space:pre;font-variant-numeric:tabular-nums}</style>
+      <section class="panel" id="llm-panel" style="margin-bottom:16px;">
+        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+          <strong style="font-size:14px;">LLM 仪表盘</strong>
+          <span id="llmReadyDot" title="模型状态" style="width:12px;height:12px;border-radius:50%;background:#666;display:inline-block;"></span>
+          <span id="dashState" class="small">状态 –</span>
+          <div id="llmPrefillWrap" style="display:none;margin-top:4px;width:220px;"><div id="llmPrefillBar" style="height:6px;background:#3fb950;border-radius:3px;width:0%;transition:width .6s;"></div><span class="small" id="llmPrefillTxt"></span></div>
+          <span class="small">当前卡片 <b id="dashModel">–</b></span>
+          <span class="small">GPU 温度 <b id="dashTemp">–</b> ℃</span>
+          <span class="small">显卡功率 <b id="dashPower">–</b> W</span>
+          <span class="small">显存占用 <b id="dashVram">–</b></span>
+          <span class="small">内存占用 <b id="dashRam">–</b></span>
+          <span class="small">GPU 利用率 <b id="dashUtil">–</b>%</span>
+          <span class="small">decode 速度 <b id="dashTok">–</b> tok/s</span>
+          <span class="small">上次请求 <b id="dashLast">–</b></span>
+          <span class="small" id="dashLoadInfo"></span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;">
+          <label class="param-inline">容器卡片 <select id="llmModelSelect" style="border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(0,0,0,0.30);color:rgba(255,255,255,0.92);padding:8px 10px;font-size:12px;font-family:inherit;"></select></label>
+          <button id="llmLoadBtn">加载权重</button>
+          <button id="llmUnloadBtn">卸载权重</button>
+          <label class="param-inline">空闲卸载 TTL(秒) <input id="llmTtl" type="number" min="0" max="86400" step="60" value="3600" style="width:90px;padding:4px 6px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:4px;color:#fff;" /></label>
+          <button id="llmTtlSave">保存 TTL</button>
+          <span class="small">frpc: 20000 → edge:8080 · 20001 → harmony-llm:20001 · 引擎本机 Strata 27845 / llama.cpp 27843（不经 frpc）</span>
+          <span class="small" id="llmCfgMsg"></span>
+        </div>
+        <div id="llmLoadStats" class="small" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;"></div>
+        </div>
+      </section>
+      <div id="cards" class="grid"></div>
+      <div id="task-modal" class="task-modal">
+        <div class="task-dialog">
+          <div class="task-head">
+            <span id="task-title">任务 · claudeagent.md</span>
+            <span id="task-status" class="task-status"></span>
+          </div>
+          <textarea id="task-text" spellcheck="false" placeholder="写这张卡片自己的核心目标 / 职责 / 对外接口。保存后 run_claude.js 会把它注入到每次 Claude 调用（含 /ask/claude）；留空则不注入。"></textarea>
+          <div class="task-actions">
+            <button id="task-save">保存</button>
+            <button id="task-close">关闭</button>
+            <span class="task-hint">Ctrl+S 保存 · Esc 关闭 · 编辑后 1.5 秒自动保存</span>
+          </div>
+        </div>
+      </div>
+    </main>
+    <script>
+      // 2026-12-30: token fallback. Auth normally rides the ctl_token cookie set
+      // by ?token=..., but if the cookie is missing/blocked the page shell loads
+      // while every /api/* fetch 401s and the panel silently shows zero cards.
+      // Capture ?token= into sessionStorage and send it as X-Control-Token on
+      // API fetches; on a 401 with no token anywhere, reload so the server
+      // serves the login page instead of an empty panel.
+      (function () {
+        try {
+          var q = new URLSearchParams(location.search).get("token");
+          if (q) sessionStorage.setItem("ctl_token", q);
+        } catch (e) {}
+        var origFetch = window.fetch.bind(window);
+        window.fetch = function (input, init) {
+          init = init || {};
+          var url = typeof input === "string" ? input : (input && input.url) || "";
+          var tok = null;
+          try { tok = sessionStorage.getItem("ctl_token"); } catch (e) {}
+          if (tok && url.indexOf("/api/") !== -1) {
+            var headers = new Headers(init.headers || (typeof input !== "string" && input.headers) || {});
+            if (!headers.has("X-Control-Token")) headers.set("X-Control-Token", tok);
+            init = Object.assign({}, init, { headers: headers });
+          }
+          return origFetch(input, init).then(function (res) {
+            if (res.status === 401 && url.indexOf("/api/agents") !== -1 && !tok) {
+              location.reload();
+            }
+            return res;
+          });
+        };
+      })();
+      const cards = document.getElementById("cards");
+      const agentType = document.getElementById("agentType");
+      const agentName = document.getElementById("agentName");
+      const createBtn = document.getElementById("createBtn");
+      const notice = document.getElementById("notice");
+      const cpuCores = document.getElementById("cpuCores");
+      const tail = 20;
+
+      // ===== Harmony addition: LLM Hub toggle only (rest of harness DOM/CSS/JS verbatim) =====
+      function llmHubOf(item) {
+        return !!(item && (item.llmHub === true || item.llmHub === 1 || item.llmHub === "1" || item.llmHub === "true"));
+      }
+      // 数据适配（不改变外观）：running 链接优先用后端返回的卡片入口 url；ssh_port 为空时显示 "-"。
+      function cardUrl(item) {
+        return item.url || item.card_url || item.entry_url || ("http://dimond.top:" + item.host_port);
+      }
+      function escapeAttr(s) {
+        return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      }
+
+      function showModal(title, content) {
+        const overlay = document.createElement("div");
+        overlay.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.75);z-index:1000;display:flex;align-items:center;justify-content:center;";
+        const box = document.createElement("div");
+        box.style.cssText = "background:#1a1a2e;border:1px solid rgba(255,255,255,0.2);border-radius:12px;padding:24px;max-width:700px;width:90%;max-height:80vh;display:flex;flex-direction:column;";
+        const header = document.createElement("div");
+        header.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;";
+        const titleSpan = document.createElement("span");
+        titleSpan.style.cssText = "font-size:18px;font-weight:bold;color:#fff;";
+        titleSpan.textContent = title;
+        const copyBtn = document.createElement("button");
+        copyBtn.style.cssText = "padding:6px 12px;background:#3AE374;color:#000;border:none;border-radius:4px;cursor:pointer;font-weight:600;font-size:12px;";
+        copyBtn.textContent = "复制";
+        copyBtn.onclick = () => {
+          navigator.clipboard.writeText(content).then(() => {
+            copyBtn.textContent = "已复制!";
+            copyBtn.style.background = "#666";
+            setTimeout(() => { copyBtn.textContent = "复制"; copyBtn.style.background = "#3AE374"; }, 1500);
+          });
+        };
+        header.appendChild(titleSpan);
+        header.appendChild(copyBtn);
+        const contentDiv = document.createElement("div");
+        contentDiv.style.cssText = "flex:1;overflow:auto;padding:16px;background:#0d0d1a;border-radius:8px;border:1px solid rgba(255,255,255,0.1);white-space:pre-wrap;word-break:break-word;max-height:60vh;font-size:13px;line-height:1.5;color:#e0e0e0;";
+        contentDiv.textContent = content;
+        box.appendChild(header);
+        box.appendChild(contentDiv);
+        overlay.appendChild(box);
+        document.body.appendChild(overlay);
+        overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+      };
+
+      async function loadTypes() {
+        const res = await fetch("/api/agent-types", { cache: "no-store" });
+        const data = await res.json();
+        agentType.innerHTML = "";
+        for (const item of data.items || []) {
+          const op = document.createElement("option");
+          op.value = item.value;
+          op.textContent = item.label;
+          agentType.appendChild(op);
+        }
+        agentType.value = "container"; // 默认容器卡片
+      }
+
+      let profileData = { profiles: [], active: "" };
+      let gatewayData = { current: "", items: [] };
+
+      async function loadGatewayProfiles() {
+        try {
+          const res = await fetch("/api/llm-gateway/profiles", { cache: "no-store" });
+          const data = await res.json();
+          gatewayData = data || gatewayData;
+        } catch(err) {}
+      }
+
+      function showProfilePopup() {
+        // 移除已有 popup
+        const old = document.querySelector(".profile-popup");
+        if (old) { old.remove(); return; }
+
+        const h1 = document.getElementById("harnessLogo");
+        const rect = h1.getBoundingClientRect();
+        const popup = document.createElement("div");
+        popup.className = "profile-popup";
+        popup.style.top = (rect.bottom + 4) + "px";
+        popup.style.left = rect.left + "px";
+
+        // 2026-10-25：模型统一由 harness-llm-gateway 出口，这里点一下就换出口，立刻生效
+        const head = document.createElement("div");
+        head.style.cssText = "padding:6px 10px;color:#9ca3af;font-size:11px;border-bottom:1px solid #232a36;";
+        head.textContent = "模型出口（harness-llm-gateway）· 切换立刻对所有卡片生效";
+        popup.appendChild(head);
+
+        const items = gatewayData.items || [];
+        if (items.length === 0) {
+          const d = document.createElement("div");
+          d.textContent = "网关未就绪（看容器 harness-llm-gateway）";
+          d.style.cursor = "default";
+          d.onclick = (e) => e.stopPropagation();
+          popup.appendChild(d);
+        } else {
+          for (const it of items) {
+            const d = document.createElement("div");
+            d.textContent = it.name + (it.active ? " [当前]" : "") + (it.model ? "  ·  " + it.model : "");
+            if (it.active) d.className = "active";
+            d.onclick = async (e) => {
+              e.stopPropagation();
+              if (it.active) return;
+              const confirmed = confirm(`把模型出口切到 "${it.name}"（${it.model || ''}）？所有卡片立刻生效。`);
+              if (!confirmed) return;
+              try {
+                const res = await fetch("/api/llm-gateway/profile", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ profile: it.name })
+                });
+                const data = await res.json();
+                if (data.ok) {
+                  alert("已切换出口：" + data.profile + "（" + (data.model || "") + "）");
+                  popup.remove();
+                  await loadGatewayProfiles();
+                } else {
+                  alert("切换失败: " + (data.error || "未知错误"));
+                }
+              } catch(err) { alert("请求失败: " + err.message); }
+            };
+            popup.appendChild(d);
+          }
+        }
+
+        document.body.appendChild(popup);
+
+        // 点击其他地方关闭
+        const close = (e) => {
+          if (!popup.contains(e.target) && e.target !== h1) {
+            popup.remove();
+            document.removeEventListener("click", close);
+          }
+        };
+        setTimeout(() => document.addEventListener("click", close), 0);
+      }
+
+      document.getElementById("harnessLogo").onclick = (e) => {
+        e.stopPropagation();
+        showProfilePopup();
+      };
+
+      function makeCard(item) {
+        const div = document.createElement("div");
+        div.className = "card collapsed";
+        div.dataset.name = item.container_name;
+        div.setAttribute("tabindex", "-1");
+        div.dataset.llmHub = llmHubOf(item) ? "1" : "0";
+        const stCls = item.status === "running" ? "status-running" : "status-other";
+        const managed = !!item.managed;
+        const sshPort = item.ssh_port;
+        div.innerHTML = `
+          <div class="card-head">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <button class="collapse-btn" data-action="collapse">▶</button>
+              <div style="display:flex;flex-direction:column;gap:2px;">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <span class="card-title" data-action="git-dropdown" style="cursor:pointer;color:#2196F3;font-weight:500;">${item.container_name}</span>
+                  <div class="git-tools">
+                    <select class="git-mode-select" data-action="git-mode" style="padding:2px 4px;font-size:11px;max-width:120px;">
+                      <option value="checkout">git checkout</option>
+                      <option value="reset-hard">git reset --hard</option>
+                      <option value="copy-id">复制 commit id</option>
+                    </select>
+                    <select class="git-select" data-action="git-select" style="padding:2px 4px;font-size:11px;max-width:220px;">
+                      <option value="">加载中...</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="meta">${item.agent_type} · ${item.host_port}:8082 · SSH:${item.ssh_port == null ? "-" : item.ssh_port}<span class="cost-slot">${badgeHtml(item)}</span></div>
+              </div>
+            </div>
+            <div class="meta ${stCls}" data-status="${item.status}" data-port="${item.host_port}" style="display:flex;align-items:center;gap:6px;">
+              <span>${item.status}</span>
+              <span class="status-light ${item.state || 'idle'}" data-action="reset-state" title="点击恢复空闲状态" style="display:inline-block;"></span>
+            </div>
+          </div>
+          <div class="card-body">
+          <div class="actions">
+            <button data-action="ssh">SSH终端</button>
+            <button data-action="switch-model" title="查看这张卡片当前用的模型（模型由 harness-llm-gateway 统一出口，点左上角 HARNESS 标题可切换）">查看模型</button>
+            <button data-action="refresh">刷新日志</button>
+            <button data-action="download">下载日志</button>
+            <button data-action="recreate">重建</button>
+            <button data-action="cleanup-context">清理上下文</button>
+            <button class="register-btn" data-action="register" data-registered="${item.registered ? '1' : '0'}">${item.registered ? '已注册' : '注册'}</button>
+            <button class="port-btn" data-action="port" data-ports="${(item.ports || []).join('\n')}">端口</button>
+            <button class="task-btn" data-action="task" title="编辑这张卡片自己的注入文件 claudeagent.md（核心目标），保存后每次 Claude 调用都会带上它">任务</button>
+          </div>
+          <div class="cmd-bar">
+            <textarea class="cmd-input" data-role="cmd-input" placeholder="输入对话内容（支持 Ctrl+V 粘贴图片、拖入图片、或点右侧「图片」选择）" style="flex:1; resize:vertical; min-height:60px;"></textarea>
+            <button data-action="send">发送</button>
+            <button data-action="pick-image" title="选择图片上传到该卡片（等价于粘贴/拖入）">图片</button>
+            <input type="file" class="img-input" accept="image/*" style="display:none">
+            <img class="img-preview" alt="待发送图片" title="待发送的图片（点右侧「移除图片」可取消）" style="display:none">
+            <button class="img-remove" data-action="remove-image" style="display:none" title="移除待发送图片">移除图片</button>
+          </div>
+          <pre id="log-${item.container_name}" class="log-view"></pre>
+          <iframe id="ssh-${item.container_name}" class="ssh-view" style="display:none; width:100%; height:400px; border:1px solid #ccc;" src="" allow="fullscreen"></iframe>
+          </div>
+        `;
+        if (item.state === 'done') {
+          div.classList.add("blink-card");
+        }
+        const collapseBtn = div.querySelector('.collapse-btn');
+        const cardBody = div.querySelector('.card-body');
+        collapseBtn.onclick = (e) => {
+          e.stopPropagation();
+          const wasCollapsed = div.classList.contains("collapsed");
+          if (wasCollapsed) {
+            handleCardExpand(div);
+          } else {
+            div.classList.add("collapsed");
+            collapseBtn.textContent = "▶";
+          }
+        };
+        
+        // 状态灯点击：恢复空闲状态
+        const statusLight = div.querySelector('.status-light');
+        if (statusLight) {
+          statusLight.onclick = (e) => {
+            e.stopPropagation();
+            statusLight.className = 'status-light idle';
+            div.classList.remove("blink-card");
+            fetch(`/api/agents/${encodeURIComponent(item.container_name)}/reset-state`, { method: 'POST' });
+          };
+        }
+        const logBox = div.querySelector("pre");
+        // 日志按纯文本注入：卡片日志里常有 <title>/<meta> 等示例代码，
+        // 拼进 innerHTML 会被浏览器当标签解析，还会吞掉后面的 <iframe>（SSH 面板随之消失）。
+        logBox.textContent = item.logs || "";
+        // ---- LLM Hub 接入开关（Harmony 新增）：展开区显示当前状态并允许切换 ----
+        const hubToggle = div.querySelector('[data-role="llm-hub-toggle"]');
+        const hubState = div.querySelector('[data-role="llm-hub-state"]');
+        const hubMsg = div.querySelector('[data-role="llm-hub-msg"]');
+        const paintLlmHub = () => {
+          if (!hubToggle) return;
+          const on = div.dataset.llmHub === "1";
+          hubToggle.checked = on;
+          hubState.textContent = on ? "已接入 LLM Hub" : "未接入 LLM Hub";
+          hubState.className = "llm-hub-state " + (on ? "on" : "off");
+        };
+        const setLlmHub = async (next) => {
+          if (!hubToggle || hubToggle.disabled) return;
+          const prev = div.dataset.llmHub === "1";
+          hubToggle.disabled = true;
+          hubMsg.className = "llm-hub-msg";
+          hubMsg.textContent = "保存中...";
+          try {
+            const r = await fetch(`/api/agents/${encodeURIComponent(item.container_name)}/llm-hub`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ llmHub: next }),
+            });
+            const raw = await r.text();
+            let d = null;
+            try { d = raw ? JSON.parse(raw) : null; } catch (err) { d = null; }
+            if (!r.ok || !d || d.error || d.ok === false) {
+              const snippet = (raw || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+              throw new Error((d && d.error) || (d && d.ok === false ? "后端未确认（ok=false）" : `HTTP ${r.status}${snippet ? " — " + snippet : ""}`));
+            }
+            const on = typeof d.llmHub === "boolean" ? d.llmHub : (typeof d.llm_hub === "boolean" ? d.llm_hub : next);
+            div.dataset.llmHub = on ? "1" : "0";
+            paintLlmHub();
+            hubMsg.textContent = "已保存 · " + (on ? "卡片已接入 LLM Hub" : "卡片未接入 LLM Hub");
+            logBox.textContent += `\n[LLM Hub] ${on ? "已接入" : "未接入"}（已保存）\n`;
+            logBox.scrollTop = logBox.scrollHeight;
+          } catch (err) {
+            div.dataset.llmHub = prev ? "1" : "0";
+            paintLlmHub();
+            hubMsg.className = "llm-hub-msg err";
+            hubMsg.textContent = "保存失败：" + (err && err.message ? err.message : err);
+            logBox.textContent += `\nERROR: 切换 LLM Hub 失败：${err && err.message ? err.message : err}\n`;
+            logBox.scrollTop = logBox.scrollHeight;
+          } finally {
+            hubToggle.disabled = false;
+          }
+        };
+        if (hubToggle) hubToggle.onchange = () => setLlmHub(hubToggle.checked);
+        const sshIframe = div.querySelector("iframe");
+        const sshBtn = div.querySelector('button[data-action="ssh"]');
+        const cmdInput = div.querySelector('[data-role="cmd-input"]');
+        let sshActive = false;
+        let lastEnterTime = 0;
+        cmdInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            const now = Date.now();
+            if (now - lastEnterTime < 600) {
+              e.preventDefault();
+              sendMessage();
+              lastEnterTime = 0;
+            } else {
+              lastEnterTime = now;
+            }
+          }
+        });
+        sshBtn.onclick = () => {
+          sshActive = !sshActive;
+          sshBtn.style.fontWeight = sshActive ? "bold" : "";
+          sshBtn.style.background = sshActive ? "#4caf50" : "";
+          console.log('SSH button clicked, active:', sshActive, 'container:', item.container_name);
+          if (sshActive) {
+            const url = `/api/agents/${encodeURIComponent(item.container_name)}/ssh-terminal`;
+            console.log('Setting iframe src to:', url);
+            sshIframe.style.display = "block";
+            sshIframe.style.visibility = "visible";
+            sshIframe.src = url;
+            logBox.style.display = "none";
+          } else {
+            sshIframe.src = "";
+            sshIframe.style.display = "none";
+            sshIframe.style.visibility = "hidden";
+            logBox.style.display = "block";
+          }
+        };
+        div.querySelector('button[data-action="refresh"]').onclick = () => {
+          // 刷新日志 → 直接刷新整个页面，并在刷新后自动展开本卡片（用 URL hash 记名）
+          const target = "#card=" + encodeURIComponent(item.container_name);
+          if (location.hash !== target) location.hash = target;
+          location.reload();
+        };
+        div.querySelector('button[data-action="download"]').onclick = () => {
+          window.open(`/api/agents/${encodeURIComponent(item.container_name)}/logs/download?tail=500`, "_blank");
+        };
+        div.querySelector('button[data-action="recreate"]').onclick = async () => {
+          if (!managed) return;
+          const currentCores = (item.cpu_cores === undefined || item.cpu_cores === null) ? 4 : item.cpu_cores;
+          const rawCores = prompt("vCPU 核数（正整数，默认 4）", String(currentCores));
+          if (rawCores === null) return;
+          const cores = rawCores.trim() === "" ? 4 : Number(rawCores);
+          if (!Number.isInteger(cores) || cores <= 0) {
+            logBox.textContent += `
+ERROR: vCPU 核数必须是正整数
+`;
+            return;
+          }
+          const r = await fetch(`/api/agents/${encodeURIComponent(item.container_name)}/recreate`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ cpu_cores: cores }),
+          });
+          const d = await r.json();
+          if (!r.ok) {
+            logBox.textContent += `
+ERROR: ${d.error || `HTTP ${r.status}`}
+`;
+            return;
+          }
+          logBox.textContent += `
+(recreated) ${d.container_name} · vCPU ${d.cpu_cores === undefined ? cores : d.cpu_cores} 核
+`;
+          await refreshCards();
+        };
+        div.querySelector('button[data-action="switch-model"]').onclick = async (e) => {
+          e.stopPropagation();
+          const btn = e.currentTarget;
+          const old = document.querySelector(".model-popup");
+          if (old) { old.remove(); return; }
+
+          btn.textContent = "检测中...";
+          let modelInfo = null;
+          try {
+            const r = await fetch(`/api/agents/${encodeURIComponent(item.container_name)}/current-model`);
+            modelInfo = await r.json();
+          } catch(err) {}
+          btn.textContent = "查看模型";
+          if (!modelInfo) modelInfo = {};
+          const currentProfile = modelInfo.profile || "";
+
+          const rect = btn.getBoundingClientRect();
+          const popup = document.createElement("div");
+          popup.className = "profile-popup model-popup";
+          popup.style.top = (rect.bottom + 4) + "px";
+          popup.style.left = rect.left + "px";
+
+          // 头部：实际生效的模型（进程 env 优先）与文件里写的模型分层展示，不做域名猜测
+          const infoBox = document.createElement("div");
+          infoBox.className = "model-info";
+          const addRow = (key, value, cls) => {
+            const row = document.createElement("div");
+            row.className = "row" + (cls ? " " + cls : "");
+            const k = document.createElement("span");
+            k.className = "k";
+            k.textContent = key;
+            const v = document.createElement("span");
+            v.className = "v";
+            v.textContent = value;
+            row.appendChild(k);
+            row.appendChild(v);
+            infoBox.appendChild(row);
+          };
+          const head = document.createElement("div");
+          head.className = "head";
+          const gw = modelInfo.gateway || {};
+          head.textContent = gw.ok
+            ? ("当前出口模型：" + (gw.model || "未知"))
+            : (modelInfo.in_sync === false ? "实际生效：" : "当前模型：")
+              + (modelInfo.model_id || "未知（端点不在现有 profile 中）");
+          infoBox.appendChild(head);
+          if (gw.ok) {
+            addRow("出口 profile", gw.profile || "未知");
+            addRow("上游端点", gw.base_url || "未知");
+            addRow("网关", gw.name || "harness-llm-gateway");
+          }
+          addRow("Provider", modelInfo.provider_name || "未知");
+          addRow("生效端点", modelInfo.base_url || "未知");
+          addRow("匹配 profile", modelInfo.profile_label || "无匹配（自定义或旧配置）");
+
+          if (modelInfo.in_sync === false && modelInfo.configured) {
+            const sub = document.createElement("div");
+            sub.className = "sub";
+            sub.textContent = "文件里写的（重建容器后才生效）";
+            infoBox.appendChild(sub);
+            addRow("模型", (modelInfo.configured.model_id || "未知"), "dim");
+            addRow("端点", (modelInfo.configured.base_url || "未知"), "dim");
+            addRow("profile", (modelInfo.configured.profile_label || "无匹配"), "dim");
+          }
+          for (const w of (modelInfo.warnings || [])) {
+            addRow("⚠", w, "warn");
+          }
+          popup.appendChild(infoBox);
+
+          const hint = document.createElement("div");
+          hint.className = "model-hint";
+          hint.textContent = modelInfo.source || "读自容器内 settings.json + config.json";
+          popup.appendChild(hint);
+
+          const profiles = profileData.profiles || [];
+          if (profiles.length === 0) {
+            const d = document.createElement("div");
+            d.textContent = "无可用模型";
+            d.style.cursor = "default";
+            popup.appendChild(d);
+          } else {
+            // 2026-10-25：卡片不再持有 API key，模型由 harness-llm-gateway 统一出口，
+            // 这里只读展示（在面板点 HARNESS 标题可以切出口，切换立刻对所有卡片生效）。
+            const d = document.createElement("div");
+            d.className = "model-hint";
+            d.textContent = "模型由 harness-llm-gateway 统一出口（点左上角 HARNESS 标题可切换，立刻生效）";
+            popup.appendChild(d);
+            for (const p of profiles) {
+              const it = document.createElement("div");
+              it.textContent = p + (p === currentProfile ? " [出口 profile]" : "");
+              it.style.cursor = "default";
+              if (p === currentProfile) it.className = "active";
+              popup.appendChild(it);
+            }
+          }
+
+          document.body.appendChild(popup);
+
+          const close = (e2) => {
+            if (!popup.contains(e2.target) && e2.target !== btn) {
+              popup.remove();
+              document.removeEventListener("click", close);
+            }
+          };
+          setTimeout(() => document.addEventListener("click", close), 0);
+        };
+        div.querySelector('button[data-action="cleanup-context"]').onclick = async () => {
+          const r = await fetch(`/api/agents/${encodeURIComponent(item.container_name)}/cleanup-context`, { method: "POST" });
+          if (!r.ok) {
+            const d = await r.json();
+            logBox.textContent += `
+ERROR: ${d.error || `HTTP ${r.status}`}
+`;
+            return;
+          }
+          const d = await r.json();
+          logBox.textContent += `
+(上下文已清理) ${d.output || ""}
+`;
+        };
+        
+        const registerBtn = div.querySelector('.register-btn');
+        if (registerBtn) {
+          registerBtn.title = "点击：向该容器下达注册指令（容器自己按 Hub 规范把接口文档提交到 19081 Hub）；Alt+点击：注销";
+          registerBtn.onclick = async (e) => {
+            const wasRegistered = registerBtn.dataset.registered === '1';
+            const url = `/api/agents/${encodeURIComponent(item.container_name)}/register`;
+
+            // Alt+点击 = 注销（把 Hub 上该卡片的记录删掉）
+            if (wasRegistered && e.altKey) {
+              if (!confirm(`注销 "${item.container_name}" 在 19081 Hub 上的注册记录？`)) return;
+              const r = await fetch(url, { method: "DELETE" });
+              const d = await r.json();
+              if (!r.ok) {
+                logBox.textContent += `
+ERROR: ${d.error || `HTTP ${r.status}`}
+`;
+                return;
+              }
+              registerBtn.dataset.registered = '0';
+              registerBtn.textContent = '注册';
+              logBox.textContent += `
+[已注销] Hub 上的记录已移除（tool_name=${d.tool_name || '-'}）
+`;
+              return;
+            }
+
+            if (wasRegistered && !confirm(`"${item.container_name}" 已注册，重新下达指令让容器更新注册信息？`)) return;
+
+            // 注册 = 给容器下达指令，由容器自己按 Hub 规范生成并提交注册信息
+            const r = await fetch(url, { method: "POST" });
+            const d = await r.json();
+            if (!r.ok) {
+              logBox.textContent += `
+ERROR: ${d.error || `HTTP ${r.status}`}
+`;
+              return;
+            }
+            logBox.textContent += `
+[已下达注册指令] 容器正在按 Hub 规范整理并提交接口文档`
+              + `（tool_name=${d.tool_name}, port=${d.host_port}）`
+              + `
+  Hub 接口：${d.hub_api}
+  完成后本卡片会显示「已注册」
+`;
+          };
+        }
+
+        // 「任务」按钮：打开 claudeagent.md 实时编辑器（本卡片自己的注入文件）
+        const taskBtn = div.querySelector('.task-btn');
+        if (taskBtn) {
+          taskBtn.onclick = (e) => {
+            e.stopPropagation();
+            openTaskModal(item.container_name);
+          };
+        }
+
+        const portBtn = div.querySelector('.port-btn');
+        if (portBtn) {
+          portBtn.onclick = (e) => {
+            e.stopPropagation();
+            if (window.openPortModal) window.openPortModal(item.container_name);
+          };
+        }
+        const cardTitle = div.querySelector('.card-title');
+        const gitSelect = div.querySelector('.git-select');
+        const gitTools = div.querySelector('.git-tools');
+        const gitModeSelect = div.querySelector('.git-mode-select');
+        let gitInitSent = false;
+        // 非 Git 项目 → 给容器下达 git init 指令（由容器自己建仓并首次提交）
+        const gitInit = async () => {
+          if (gitInitSent) {
+            logBox.textContent += `
+[git init 指令已下达] 等容器做完，重新点标题刷新下拉框即可看到提交历史
+`;
+            return;
+          }
+          if (!confirm(`"${item.container_name}" 还不是 Git 仓库，向容器下达 git init 指令？`)) return;
+          const r = await fetch(`/api/agents/${encodeURIComponent(item.container_name)}/git-init`, { method: "POST" });
+          const d = await r.json();
+          if (!r.ok) {
+            logBox.textContent += `
+ERROR: ${d.error || `HTTP ${r.status}`}
+`;
+            return;
+          }
+          gitInitSent = true;
+          logBox.textContent += `
+[已下达 git init 指令] 容器会在项目目录建仓 + 首次提交；完成后重新点标题刷新下拉框
+`;
+        };
+        const loadGitCommits = async () => {
+          try {
+            const r = await fetch(`/api/agents/${encodeURIComponent(item.container_name)}/git-commits`);
+            const d = await r.json();
+            if (d.error) {
+              // 不是 git 仓库：这一项本身就是可点的操作入口（点它 = 下达 git init 指令）
+              gitSelect.innerHTML = '<option value="__GIT_INIT__">非Git项目 · 点击执行 git init</option>';
+              gitSelect.dataset.gitInit = '1';
+              const staleWarn = div.querySelector(".git-remote-warn");
+              if (staleWarn) staleWarn.remove();
+              return;
+            }
+            delete gitSelect.dataset.gitInit;
+            gitSelect.innerHTML = '<option value="">选择版本...</option>';
+            (d.commits || []).forEach(c => {
+              const opt = document.createElement("option");
+              opt.value = c.hash;
+              opt.dataset.full = c.hash_full || c.hash;
+              opt.textContent = (c.is_current ? "✓ " : "") + c.message;
+              gitSelect.appendChild(opt);
+            });
+            // 远程仓库命名检查：卡片绑定 GitHub 远程时必须以 harness 开头
+            let remoteWarn = div.querySelector(".git-remote-warn");
+            if (d.remote_compliant === false) {
+              if (!remoteWarn) {
+                remoteWarn = document.createElement("span");
+                remoteWarn.className = "git-remote-warn";
+                gitSelect.insertAdjacentElement("afterend", remoteWarn);
+              }
+              remoteWarn.textContent = "远程不合规";
+              remoteWarn.title = "远程仓库 " + d.remote_repo + " 必须以 harness 开头；改名后执行 git remote set-url origin <新地址>";
+            } else if (remoteWarn) {
+              remoteWarn.remove();
+            }
+          } catch(e) {
+            console.error("Failed to load git commits:", e);
+          }
+        };
+        
+        cardTitle.onclick = () => {
+          if (gitTools.style.display === "none" || !gitTools.style.display) {
+            gitTools.style.display = "inline-flex";
+            if (gitSelect.options.length <= 1) loadGitCommits();
+          } else {
+            gitTools.style.display = "none";
+          }
+        };
+        
+        // 「非Git项目」支持点击：单击 / 选择该项都触发 git init 指令
+        gitSelect.onclick = () => {
+          if (gitSelect.dataset.gitInit === '1') gitInit();
+        };
+        gitSelect.onchange = async () => {
+          if (gitSelect.dataset.gitInit === '1') { gitInit(); return; }
+          const hash = gitSelect.value;
+          if (!hash) return;
+          const modeNow = gitModeSelect ? gitModeSelect.value : "checkout";
+          if (modeNow === "copy-id") {
+            // 复制完整 commit id（不切分支、不改工作区）
+            const _opt = gitSelect.selectedOptions[0];
+            const full = (_opt && _opt.dataset.full) || hash;
+            let ok = false;
+            try {
+              await navigator.clipboard.writeText(full);
+              ok = true;
+            } catch (e) {
+              try {
+                const ta = document.createElement("textarea");
+                ta.value = full;
+                ta.style.position = "fixed";
+                ta.style.opacity = "0";
+                document.body.appendChild(ta);
+                ta.select();
+                ok = document.execCommand("copy");
+                ta.remove();
+              } catch (e2) { ok = false; }
+            }
+            gitSelect.value = "";
+            logBox.textContent += `
+[commit id "${hash}"] ${ok ? "已复制到剪贴板：" : "复制失败，可手动复制："}${full}
+`;
+            logBox.scrollTop = logBox.scrollHeight;
+            return;
+          }
+          gitTools.style.display = "none";
+          const isFork = hash === "__FORK__";
+          const gitMode = gitModeSelect ? gitModeSelect.value : "checkout";
+          const opLabel = isFork ? "fork" : (gitMode === "reset-hard" ? "git reset --hard" : "git checkout");
+          const targetLabel = isFork ? item.container_name : hash.substring(0,7);
+          
+          // Fork 时弹出命名对话框
+          let forkName = null;
+          if (isFork) {
+            const defaultName = item.container_name.replace(/^\d+-/, '');
+            const input = prompt("请输入新容器名称：", defaultName);
+            if (input === null || !input.trim()) {
+              gitSelect.value = "";
+              return;
+            }
+            forkName = input.trim();
+          }
+          
+          logBox.textContent += `
+[${opLabel} ${targetLabel}] 执行中...
+`;
+          const body = isFork ? { commit_hash: hash, fork_name: forkName } : { commit_hash: hash, hard: gitMode === "reset-hard" };
+          const r = await fetch(`/api/agents/${encodeURIComponent(item.container_name)}/git-reset`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          });
+          const d = await r.json();
+          if (!r.ok) {
+            logBox.textContent += `ERROR: ${d.error || `HTTP ${r.status}`}
+`;
+            gitSelect.value = "";
+            return;
+          }
+          if (d.mode === "fork") {
+            logBox.textContent += `[fork 完成] 新容器: ${d.new_container}
+`;
+          } else {
+            const doneLabel = d.mode === "hard_reset" ? "git reset --hard 完成" : "git checkout 完成";
+            logBox.textContent += `[${doneLabel}] ${d.git_output || ""}
+[容器重建中] ${d.new_container}
+`;
+          }
+          gitSelect.value = "";
+          await refreshCards();
+        };
+        
+        // ---- 图片：选择文件 / 拖入 / 粘贴（粘贴必须弹框确认"是否上传剪切板中的图片"）----
+        const imgInput = div.querySelector('.img-input');
+        const imgPreview = div.querySelector('.img-preview');
+        const imgRemove = div.querySelector('.img-remove');
+        let hasImage = false;
+        const setImagePending = (on, dataUrl) => {
+          hasImage = on;
+          if (on) {
+            if (dataUrl) imgPreview.src = dataUrl;
+            imgPreview.style.display = "block";
+            imgRemove.style.display = "inline-block";
+          } else {
+            imgPreview.removeAttribute("src");
+            imgPreview.style.display = "none";
+            imgRemove.style.display = "none";
+          }
+        };
+        const uploadImage = async (dataUrl, source) => {
+          try {
+            const r = await fetch(`/api/agents/${encodeURIComponent(item.container_name)}/image`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ img: dataUrl, filename: "tmp.png" }),
+            });
+            const d = await r.json();
+            if (!r.ok) {
+              logBox.textContent += `
+ERROR: ${d.error || `HTTP ${r.status}`}
+`;
+              return;
+            }
+            setImagePending(true, dataUrl);
+            logBox.textContent += `
+[图片已上传] 来源=${source} · ${d.filename}（${d.bytes} 字节）→ ${d.container_path}`
+              + `
+  点「发送」时 run_claude.js 会带 CLAUDE_IMG=1，把图片追加到消息里
+`;
+            logBox.scrollTop = logBox.scrollHeight;
+          } catch (e) {
+            logBox.textContent += `
+ERROR: ${e}
+`;
+          }
+        };
+        const readAsDataUrl = (file, source) => {
+          const fr = new FileReader();
+          fr.onload = () => uploadImage(String(fr.result), source);
+          fr.readAsDataURL(file);
+        };
+        cmdInput.addEventListener("paste", (e) => {
+          const items = (e.clipboardData && e.clipboardData.items) || [];
+          for (const it of items) {
+            if (it.kind === "file" && it.type && it.type.indexOf("image/") === 0) {
+              const f = it.getAsFile();
+              if (!f) continue;
+              e.preventDefault();
+              const mb = (f.size / 1048576).toFixed(2);
+              if (confirm(`检测到剪切板中的图片（${it.type}，${mb} MB）
+是否上传到容器「${item.container_name}」？`)) {
+                readAsDataUrl(f, "粘贴");
+              } else {
+                logBox.textContent += `
+[已取消] 未上传剪切板中的图片
+`;
+              }
+              return;
+            }
+          }
+        });
+        div.querySelector('button[data-action="pick-image"]').onclick = (e) => { e.stopPropagation(); imgInput.click(); };
+        imgInput.onchange = () => {
+          const f = imgInput.files && imgInput.files[0];
+          if (f) readAsDataUrl(f, "选择文件");
+          imgInput.value = "";
+        };
+        div.addEventListener("dragover", (e) => { e.preventDefault(); });
+        div.addEventListener("drop", (e) => {
+          const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (f && f.type && f.type.indexOf("image/") === 0) {
+            e.preventDefault();
+            readAsDataUrl(f, "拖入");
+          }
+        });
+        imgPreview.onclick = () => { logBox.textContent += `
+[提示] 这是待发送的图片；点「移除图片」可取消
+`; };
+        imgRemove.onclick = async (e) => {
+          e.stopPropagation();
+          try { await fetch(`/api/agents/${encodeURIComponent(item.container_name)}/image`, { method: "DELETE" }); } catch (err) {}
+          setImagePending(false);
+          logBox.textContent += `
+[图片已移除] 下次发送不带图片
+`;
+        };
+
+        div.querySelector('button[data-action="send"]').onclick = () => sendMessage();
+        
+        const cardKey = `card_${item.container_name}`;
+        if (!window.cardStates) window.cardStates = {};
+        
+        const formatTime = () => {
+          const d = new Date();
+          return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0") + " " + String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0") + ":" + String(d.getSeconds()).padStart(2,"0");
+        };
+        
+        const sendMessage = async () => {
+          const msg = (cmdInput.value || "").trim();
+          if (!msg && !hasImage) return;
+          window.cardStates[item.container_name] = logBox.textContent;
+          window.cardStates[item.container_name] += "\n" + formatTime() + " $ " + (msg || "(仅图片)") + "\n";
+          logBox.textContent = window.cardStates[item.container_name];
+          logBox.scrollTop = logBox.scrollHeight;
+          cmdInput.value = "";
+          const withImage = hasImage;
+          
+          const r = await fetch(`/api/agents/${encodeURIComponent(item.container_name)}/send-message`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message: msg, with_image: withImage }),
+          });
+          if (withImage) setImagePending(false);   // 图片已交给这次发送，避免下次重复带
+          if (!r.ok) {
+            const d = await r.json();
+            window.cardStates[item.container_name] += `ERROR: ${d.error || `HTTP ${r.status}`}\n`;
+          }
+          logBox.textContent = window.cardStates[item.container_name];
+          logBox.scrollTop = logBox.scrollHeight;
+          
+          await new Promise(resolve => setTimeout(resolve, 3000));
+          const logResp = await fetch(`/api/agents/${encodeURIComponent(item.container_name)}/logs?tail=500`, { cache: "no-store" });
+          if (logResp.ok) {
+            const logData = await logResp.json();
+            if (logData.logs) {
+              window.cardStates[item.container_name] = logData.logs;
+              logBox.textContent = window.cardStates[item.container_name];
+              logBox.scrollTop = logBox.scrollHeight;
+            }
+          }
+        };
+        if (!managed) {
+          cmdInput.disabled = true;
+          cmdInput.placeholder = "该容器非19080创建（compose成员），默认只读显示";
+          div.querySelector('button[data-action="recreate"]').disabled = true;
+        }
+        return div;
+      }
+
+      function badgeHtml(item) {
+        if (item.over_limit) {
+          return '<span class="alert-badge" title="今日花费已达上限，已停止接单（明天 00:00 恢复）">今日超限额' + item.daily_limit + '元</span>';
+        }
+        if (item.stuck) {
+          var st = item.agent_state || {};
+          return '<span class="alert-badge" title="无输出超时，已判定卡死（' + (st.at_text || '') + '）">卡死</span>';
+        }
+        if (item.timed_out) {
+          var st2 = item.agent_state || {};
+          return '<span class="alert-badge" title="单轮超过上限，已强制结束（' + (st2.at_text || '') + '）">超时' + (st2.timeout_hours || 48) + 'h</span>';
+        }
+        if (!item.today_cost) return '';
+        var u = item.today_usage || {};
+        return '<span class="cost-badge" title="今日 API 花费（DeepSeek 分时价折算）：'
+          + (u.turns || 0) + ' 轮 · 未命中 ' + (u.fresh || 0) + ' · 缓存 ' + (u.cached || 0)
+          + ' · 输出 ' + (u.out || 0) + ' tokens">今日 ¥' + Number(item.today_cost).toFixed(2) + '</span>';
+      }
+
+      // handleCardExpand: 统一展开卡片 + 如果之前是折叠状态则重置状态灯
+      function handleCardExpand(card) {
+        const wasCollapsed = card.classList.contains("collapsed");
+        card.classList.remove("collapsed");
+        const btn = card.querySelector('.collapse-btn');
+        if (btn) btn.textContent = '▼';
+        
+        if (wasCollapsed) {
+          // 重新打开 → 清除 done 闪烁、重置状态灯为 idle
+          card.classList.remove("blink-card");
+          const light = card.querySelector('.status-light');
+          if (light) {
+            light.className = 'status-light idle';
+          }
+          const name = card.dataset.name;
+          if (name) {
+            fetch(`/api/agents/${encodeURIComponent(name)}/reset-state`, { method: 'POST' });
+          }
+        }
+      }
+
+      async function refreshCards() {
+        const res = await fetch(`/api/agents?tail=${tail}`, { cache: "no-store" });
+        const data = await res.json();
+        
+        // 避免粗暴清空重绘导致焦点丢失，我们采用替换卡片内容或只追加新卡片
+        const existingNames = new Set(Array.from(cards.children).map(c => c.dataset.name));
+        const newNames = new Set();
+
+        for (const item of data.items || []) {
+          newNames.add(item.container_name);
+          let card = document.querySelector(`.card[data-name="${item.container_name}"]`);
+          if (!card) {
+            card = makeCard(item);
+            card.dataset.name = item.container_name;
+            cards.appendChild(card);
+            const stDiv = card.querySelector('.meta[data-status]');
+            if (stDiv && stDiv.dataset.status === 'running') {
+                const port = stDiv.dataset.port;
+                stDiv.querySelector('span').innerHTML = `<a href="${escapeAttr(cardUrl(item))}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;" onclick="event.stopPropagation()">running</a>`;
+            }
+          } else {
+            // 更新状态和状态灯
+            const st = card.querySelector('.meta[data-status]') || card.querySelector('.meta.status-running, .meta.status-other');
+            if (st) {
+               st.className = `meta status-${item.status === 'running' ? 'running' : 'other'}`;
+               st.dataset.status = item.status;
+               st.dataset.port = item.host_port;
+               const stSpan = st.querySelector('span');
+               if (stSpan) {
+                 if (item.status === 'running') {
+                    stSpan.innerHTML = `<a href="${escapeAttr(cardUrl(item))}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;" onclick="event.stopPropagation()">running</a>`;
+                 } else {
+                   stSpan.textContent = item.status;
+                 }
+               }
+            }
+            // 金额位：卡死/超限时替换成红色提示
+            const costSlot = card.querySelector('.cost-slot');
+            if (costSlot) { const bh = badgeHtml(item); if (costSlot.innerHTML !== bh) costSlot.innerHTML = bh; }
+            // 状态灯：折叠卡片同步；卡死/超限时展开卡也强制同步（要亮红灯）
+            const isCollapsed = card.classList.contains("collapsed");
+            if (isCollapsed || item.state === 'stuck' || item.state === 'limit' || item.state === 'timeout') {
+              const light = card.querySelector('.status-light');
+              if (light) {
+                const newState = item.state || 'idle';
+                if (!light.classList.contains(newState)) {
+                  light.className = 'status-light ' + newState;
+                }
+              }
+            }
+            // 闪烁同步服务器状态（所有卡片都同步，展开卡也能看到 thinking→done 变化）
+            if (item.state === 'done') {
+              card.classList.add("blink-card");
+            } else {
+              card.classList.remove("blink-card");
+            }
+            // 注册状态由容器自己异步提交到 Hub → 轮询里同步按钮（否则按钮状态会滞后）
+            const regBtn = card.querySelector('.register-btn');
+            if (regBtn) {
+              const want = item.registered ? '1' : '0';
+              if (regBtn.dataset.registered !== want) {
+                regBtn.dataset.registered = want;
+                regBtn.textContent = item.registered ? '已注册' : '注册';
+              }
+            }
+            // LLM Hub 状态同步：轮询以后端为准（保存中不覆盖用户操作）
+            const hubToggleEl = card.querySelector('[data-role="llm-hub-toggle"]');
+            if (hubToggleEl && !hubToggleEl.disabled) {
+              const wantHub = llmHubOf(item) ? "1" : "0";
+              if (card.dataset.llmHub !== wantHub) {
+                card.dataset.llmHub = wantHub;
+                hubToggleEl.checked = wantHub === "1";
+                const hs = card.querySelector('[data-role="llm-hub-state"]');
+                if (hs) { hs.textContent = wantHub === "1" ? "已接入 LLM Hub" : "未接入 LLM Hub"; hs.className = "llm-hub-state " + (wantHub === "1" ? "on" : "off"); }
+                const hm = card.querySelector('[data-role="llm-hub-msg"]');
+                if (hm && hm.classList.contains("err")) { hm.textContent = ""; hm.className = "llm-hub-msg"; }
+              }
+            }
+            if (!window.cardStates || !window.cardStates[item.container_name]) {
+               const logBox = card.querySelector('pre');
+               if (logBox) logBox.textContent = item.logs || "";
+            }
+          }
+        }
+        
+        // 移除已经不存在的容器
+        for (const name of existingNames) {
+           if (!newNames.has(name)) {
+              const card = document.querySelector(`.card[data-name="${name}"]`);
+              if (card) card.remove();
+           }
+        }
+      }
+
+      createBtn.onclick = async () => {
+        const name = agentName.value.trim();
+        if (!name) {
+          notice.textContent = "名称不能为空";
+          return;
+        }
+        const coresText = cpuCores.value.trim();
+        const cores = coresText === "" ? 4 : Number(coresText);
+        if (!Number.isInteger(cores) || cores <= 0) {
+          notice.textContent = "vCPU 核数必须是正整数";
+          return;
+        }
+        const payload = {
+          type: agentType.value,
+          name: name,
+          cpu_cores: cores,
+        };
+        notice.textContent = "创建中...";
+        createBtn.disabled = true;
+        const startedAt = performance.now();
+        try {
+          const res = await fetch("/api/agents", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          // 先拿文本再尝试解析：反代超时/网关报错会回一张 HTML 页面，
+          // 直接 res.json() 只会得到 "Unexpected token '<'"，看不出真实状态码和内容。
+          const raw = await res.text();
+          let data = null;
+          try {
+            data = raw ? JSON.parse(raw) : null;
+          } catch (err) {
+            data = null;
+          }
+          if (!res.ok || !data) {
+            const snippet = (raw || "").replace(/\s+/g, " ").trim().slice(0, 120);
+            notice.textContent = (data && data.error)
+              ? data.error
+              : `HTTP ${res.status} ${res.url || "/api/agents"} — ${snippet || "(空响应)"}`;
+            return;
+          }
+          const ms = Math.round(performance.now() - startedAt);
+          notice.textContent = `已创建 ${data.container_name}（${ms}ms，端口规则后台生效）`;
+          agentName.value = "";
+          await refreshCards();
+        } catch (e) {
+          notice.textContent = "请求失败：" + (e && e.message ? e.message : e);
+        } finally {
+          createBtn.disabled = false;
+        }
+      };
+
+      // 思考程度：高 / 中 / 低（写配置，不重启；卡片重启后生效）
+      const thinkingSel = document.getElementById("thinkingLevel");
+      const thinkingHint = document.getElementById("thinkingHint");
+      async function loadThinkingLevel() {
+        try {
+          const res = await fetch("/api/thinking-level", { cache: "no-store" });
+          const d = await res.json();
+          thinkingSel.value = d.level || "high";
+          const pending = d.pending || [];
+          if (pending.length) {
+            thinkingHint.textContent = pending.length + " 张卡待重启";
+            thinkingHint.title = "重启这些卡片后换档：" + pending.join("、");
+          } else {
+            thinkingHint.textContent = "已生效";
+            thinkingHint.title = "所有运行中的卡片都已使用该档位";
+          }
+        } catch (err) {
+          thinkingHint.textContent = "读取失败";
+        }
+      }
+      thinkingSel.addEventListener("change", async () => {
+        thinkingHint.textContent = "保存中...";
+        try {
+          const res = await fetch("/api/thinking-level", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ level: thinkingSel.value })
+          });
+          const d = await res.json();
+          if (!res.ok) throw new Error(d.error || "保存失败");
+          thinkingHint.textContent = "已保存，重启卡片后生效";
+          thinkingHint.title = d.note || "";
+        } catch (err) {
+          thinkingHint.textContent = "保存失败";
+        }
+        loadThinkingLevel();
+      });
+
+      (async () => {
+        await loadTypes();
+        await loadThinkingLevel();
+        await loadGatewayProfiles();
+        try {
+          const res = await fetch("/api/config/profiles", { cache: "no-store" });
+          profileData = await res.json();
+        } catch(err) {}
+        await refreshCards();
+        /* 卡片组件不轮询刷新；仅仪表盘数字刷新 */
+        
+        
+        let tabIndex = 0;
+        // 「刷新日志」按钮用 #card=<name> 记名：刷新后自动展开（并滚动到）那张卡片
+        (function expandCardFromHash() {
+          const m = /(?:^|[#&])card=([^&]+)/.exec(location.hash || "");
+          if (!m) return;
+          let want = "";
+          try { want = decodeURIComponent(m[1]); } catch (err) { want = m[1]; }
+          const target = document.querySelector(`.card[data-name="${want}"]`);
+          if (!target) return;
+          document.querySelectorAll('.card[data-name]').forEach((c) => {
+            if (c !== target) {
+              c.classList.add('collapsed');
+              const b = c.querySelector('.collapse-btn');
+              if (b) b.textContent = '▶';
+            }
+          });
+          handleCardExpand(target);
+          const msgInput = target.querySelector('.cmd-input');
+          if (msgInput) msgInput.focus();
+          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        })();
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Tab') {
+            e.preventDefault();
+            const cardEls = Array.from(document.querySelectorAll('.card[data-name]'));
+            if (!cardEls.length) return;
+            
+            const nextIndex = (tabIndex + 1) % cardEls.length;
+            
+            cardEls.forEach((card, i) => {
+              if (i !== nextIndex) {
+                card.classList.add('collapsed');
+                const btn = card.querySelector('.collapse-btn');
+                if (btn) btn.textContent = '▶';
+              }
+            });
+            
+            tabIndex = nextIndex;
+            handleCardExpand(cardEls[tabIndex]);
+            
+            setTimeout(() => {
+              const msgInput = cardEls[tabIndex].querySelector('.cmd-input');
+              if (msgInput) {
+                msgInput.focus();
+                msgInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }
+            }, 100);
+          }
+        });
+        document.addEventListener('click', (e) => {
+          const card = e.target.closest('.card[data-name]');
+          if (!card) return;
+          const cardEls = Array.from(document.querySelectorAll('.card[data-name]'));
+          const clickedIndex = cardEls.indexOf(card);
+          if (clickedIndex < 0) return;
+          tabIndex = clickedIndex;
+          cardEls.forEach((c, i) => {
+            if (i !== clickedIndex) {
+              c.classList.add('collapsed');
+              const btn = c.querySelector('.collapse-btn');
+              if (btn) btn.textContent = '▶';
+            }
+          });
+          handleCardExpand(card);
+        });
+      })();
+
+      // ---- 「任务」按钮：实时编辑 claudeagent.md（本卡片自己的注入文件）----
+      const taskModal = document.getElementById("task-modal");
+      const taskTitle = document.getElementById("task-title");
+      const taskText = document.getElementById("task-text");
+      const taskStatus = document.getElementById("task-status");
+      let taskName = "";
+      let taskTimer = null;
+
+      async function openTaskModal(name) {
+        taskName = name;
+        taskTitle.textContent = "任务 · claudeagent.md — " + name;
+        taskStatus.textContent = "加载中...";
+        taskModal.style.display = "flex";
+        taskText.value = "";
+        try {
+          const r = await fetch(`/api/agents/${encodeURIComponent(name)}/claudeagent`, { cache: "no-store" });
+          const d = await r.json();
+          if (!r.ok) { taskStatus.textContent = "ERROR: " + (d.error || r.status); return; }
+          taskText.value = d.content || "";
+          taskStatus.textContent = taskText.value
+            ? ("已加载 " + taskText.value.length + " 字符 · 保存后每次 Claude 调用都会带上它")
+            : "（空）写这张卡片自己的核心目标/职责/对外接口；留空则不注入";
+          taskText.focus();
+        } catch (e) { taskStatus.textContent = "ERROR: " + e; }
+      }
+
+      async function saveTask() {
+        if (!taskName) return;
+        try {
+          const r = await fetch(`/api/agents/${encodeURIComponent(taskName)}/claudeagent`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ content: taskText.value }),
+          });
+          const d = await r.json();
+          if (!r.ok) { taskStatus.textContent = "ERROR: " + (d.error || r.status); return; }
+          taskStatus.textContent = "已保存 " + d.bytes + " 字节 · " + new Date().toLocaleTimeString()
+            + " · 下次 Claude 调用即生效";
+        } catch (e) { taskStatus.textContent = "ERROR: " + e; }
+      }
+
+      function closeTaskModal() {
+        taskModal.style.display = "none";
+        taskName = "";
+      }
+
+      document.getElementById("task-save").onclick = saveTask;
+      document.getElementById("task-close").onclick = closeTaskModal;
+      taskModal.addEventListener("click", (e) => { if (e.target === taskModal) closeTaskModal(); });
+      taskText.addEventListener("input", () => {
+        taskStatus.textContent = "编辑中…（停笔 1.5 秒自动保存）";
+        if (taskTimer) clearTimeout(taskTimer);
+        taskTimer = setTimeout(saveTask, 1500);
+      });
+      document.addEventListener("keydown", (e) => {
+        if (taskModal.style.display !== "flex") return;
+        if (e.key === "Escape") closeTaskModal();
+        if ((e.ctrlKey || e.metaKey) && (e.key === "s" || e.key === "S")) { e.preventDefault(); saveTask(); }
+      });
+            // ===== Harmony LLM dashboard + config (2026-12-22 v2) =====
+    (function(){
+      var $ = function(id){ return document.getElementById(id); };
+      function gb(n){ return (n == null) ? "–" : (n / 1073741824).toFixed(1) + " GB"; }
+      function memPair(used, total){
+        if (used == null) return "–";
+        var s = gb(used);
+        if (total != null) s += " / " + gb(total) + (total > 0 ? " (" + Math.round(used / total * 100) + "%)" : "");
+        return s;
+      }
+      function setTxt(id, t){ var e = $(id); if (e && e.textContent !== String(t)) e.textContent = t; }
+      function setFixed(id, t){ var e = $(id); if (!e) return; var s = String(t == null ? "" : t); if (s.length > 64) s = s.slice(0, 64); while (s.length < 64) s += " "; if (e.textContent !== s) e.textContent = s; }
+      var llmModelData = { current: "", items: [] };
+      var llmTargetSel = "";
+      var llmDashBusy = false;
+      var llmLastSwitchDone = "";
+
+      function dotFor(state, phase) {
+        var d = $("llmReadyDot"); if (!d) return;
+        var key = (state || "") + "|" + (phase || "");
+        if (d.dataset.stateKey === key) return;
+        d.dataset.stateKey = key;
+        var c = "#666";
+        if (state === "idle" || state === "generating" || phase === "prefill") c = "#3fb950";
+        else if (state === "loading" || phase === "loading") c = "#d29922";
+        else if (state === "down") c = "#f85149";
+        else if (state === "unloaded") c = "#666";
+        d.style.background = c; d.style.boxShadow = "0 0 6px " + c; d.title = (state || "") + (phase ? " · " + phase : "");
+      }
+
+      async function llmModelsLoad(){
+        try {
+          var r = await fetch("/api/llm/models", { cache: "no-store" });
+          var d = await r.json(); if (!d.ok) return;
+          llmModelData = d;
+          var sel = $("llmModelSelect"); if (!sel) return;
+          sel.innerHTML = "";
+          (d.items || []).forEach(function(it){
+            var op = document.createElement("option");
+            op.value = it.id; op.textContent = it.label;
+            if (it.active) op.selected = true;
+            sel.appendChild(op);
+          });
+          if (llmTargetSel && sel.querySelector('option[value="' + llmTargetSel.replace(/"/g, '\\"') + '"]')) sel.value = llmTargetSel;
+          var box = $("llmLoadStats");
+          if (box) {
+            var fmtS = function(s){ if (s == null) return "–"; s = Math.round(s); return s >= 60 ? (Math.floor(s/60) + "m" + String(s%60).padStart(2,"0") + "s") : (s + "s"); };
+            var chips = (d.items || []).filter(function(it){ return it.loadStats && it.loadStats.last; }).map(function(it){
+              var ls = it.loadStats, last = ls.last;
+              var parts = ["总 " + fmtS(last.totalSec)];
+              if (last.startToHealthSec != null) parts.push("启动→health " + fmtS(last.startToHealthSec) + (last.alreadyRunning ? "(已运行)" : ""));
+              if (last.loadSec != null) parts.push("加载 " + fmtS(last.loadSec));
+              if (ls.count > 1) parts.push("均 " + fmtS(ls.avgTotalSec) + " · " + ls.count + "次");
+              return '<span style="border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:4px 8px;">' + it.label + " · " + parts.join(" · ") + "</span>";
+            });
+            var ka = d.keepalive, kaChip = "";
+            if (ka) {
+              var lastRec = (ka.records && ka.records[0]) || null;
+              var kaTxt = "保活：只保 active 卡 · 每" + ka.intervalSec + "s巡检" + (ka.lastResult ? " · " + ka.lastResult : "") + (lastRec ? " · 最近 " + String(lastRec.at || "").replace("T", " ").slice(0, 19) + " " + (lastRec.card || "") + " " + lastRec.action + (lastRec.ok ? " ✓" : " ✗") : " · 暂无拉回记录");
+              kaChip = '<span style="border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:4px 8px;">' + kaTxt + "</span>";
+            }
+            box.innerHTML = (chips.length ? ('<span style="opacity:.75;">启动→加载完成用时（最近一次）</span>' + chips.join("")) : '<span style="opacity:.6;">启动→加载完成用时：暂无统计，切换一次卡片后记录</span>') + kaChip;
+          }
+        } catch(e) {}
+      }
+
+      async function llmDashRefresh(){
+        if (llmDashBusy) return;
+        llmDashBusy = true;
+        try {
+          var r = await fetch("/api/llm/dashboard", { cache: "no-store" });
+          var d = await r.json();
+          var selTarget = llmTargetSel || ($("llmModelSelect") ? $("llmModelSelect").value : "");
+          if (!d.ok) { if (!selTarget) { setFixed("dashState", "状态 " + (d.error || "error")); dotFor("down", null); } return; }
+          var sw = null;
+          try { var sr = await fetch("/api/llm/switch-state", { cache: "no-store" }); var sj = await sr.json(); sw = sj && sj.state; } catch(e) {}
+          var swMatch = !!(sw && selTarget && sw.target === selTarget);
+          if (!selTarget) {
+            dotFor(d.state, d.phase);
+            var stxt = d.state === "idle" || d.state === "generating" ? "就绪" : (d.state === "loading" ? "加载中" : (d.state === "unloaded" ? "已卸载" : "未加载"));
+            setFixed("dashState", stxt + " · " + (d.state || "?") + (d.phase ? " · " + d.phase + (d.prefillPct != null ? " " + d.prefillPct + "%" : "") : "") + " · 空闲 " + (d.idleSec == null ? "?" : d.idleSec) + "s / TTL " + d.ttlSec + "s");
+          }
+          var pw = $("llmPrefillWrap");
+          if (pw) { if (d.phase === "prefill" && d.prefillPct != null) { pw.style.display = "block"; $("llmPrefillBar").style.width = d.prefillPct + "%"; setTxt("llmPrefillTxt", "prefill " + d.prefillDone + "/" + d.prefillTotal + " tokens · " + d.prefillPct + "%"); } else pw.style.display = "none"; }
+          setTxt("dashTemp", d.gpu_temp == null ? "–" : String(d.gpu_temp));
+          setTxt("dashPower", d.gpu_power == null ? "–" : String(Math.round(d.gpu_power * 10) / 10));
+          setTxt("dashVram", memPair(d.gpu_mem_used, d.gpu_mem_total));
+          setTxt("dashRam", memPair(d.ram_used, d.ram_total));
+          setTxt("dashUtil", d.gpu_util == null ? "–" : String(d.gpu_util));
+          var tk = (d.state === "generating" && d.tok_s) ? d.tok_s : (d.last && d.last.decode_tok_s != null ? d.last.decode_tok_s : (d.tok_s_mean || 0));
+          setTxt("dashTok", tk ? String(Math.round(tk * 10) / 10) : "–");
+          if (d.last) setTxt("dashLast", d.last.output_tokens + " tok · " + (d.last.duration_s != null ? d.last.duration_s : "?") + " s" + (d.last.decode_tok_s != null ? " · " + d.last.decode_tok_s + " tok/s" : ""));
+          if (!selTarget) setFixed("dashModel", d.model || "–");
+          setTxt("dashLoadInfo", d.loading ? ("加载 " + (d.loadElapsedSec == null ? "?" : d.loadElapsedSec) + "s") : (d.loadDurationSec != null ? ("加载耗时 " + d.loadDurationSec + "s · 已载 " + (d.loadedSec == null ? "?" : d.loadedSec) + "s") : ""));
+          if (swMatch && sw.phase !== "ready" && sw.phase !== "error") {
+            dotFor("loading", null);
+            setFixed("dashState", "切换中 · " + (sw.card || selTarget) + " · " + (sw.phase || ""));
+            setFixed("dashModel", sw.card || selTarget);
+            setTxt("llmCfgMsg", (sw.phase === "loading" ? "正在加载权重… " : "正在切换卡片… ") + (sw.card || selTarget));
+            return;
+          }
+          if (swMatch && sw.phase === "error") {
+            dotFor("down", null);
+            setFixed("dashState", "切换失败 · " + (sw.card || selTarget) + " · " + String(sw.error || "").slice(0, 40));
+            setTxt("llmCfgMsg", "切换失败：" + String(sw.error || ""));
+            return;
+          }
+          if (swMatch && sw.phase === "ready") {
+            var swDone = sw.readyAt || sw.updatedAt || "";
+            if (swDone && swDone !== llmLastSwitchDone) {
+              llmLastSwitchDone = swDone;
+              setTxt("llmCfgMsg", "已切换到 " + (sw.card || selTarget) + " 并完成加载");
+              llmModelsLoad();
+            }
+            if (!sw.model) {
+              dotFor("idle", null);
+              setFixed("dashState", "已切换 · " + (sw.card || selTarget) + " · 已启动");
+              setFixed("dashModel", sw.card || selTarget);
+              return;
+            }
+          }
+          if (selTarget) {
+            try {
+              var tr = await fetch("/api/llm/target-status?target=" + encodeURIComponent(selTarget), { cache: "no-store" });
+              var td = await tr.json();
+              if (td && td.ok) {
+                var st = td.state || "", ph = td.phase || null;
+                if (!st && td.card_status) {
+                  var cs = td.card_status;
+                  if (cs.offloaded) st = "unloaded";
+                  else if (cs.models_loaded) st = "idle";
+                  else if (cs.enabled === false) st = "down";
+                }
+                if (td.supported === false) { dotFor("down", null); setFixed("dashState", "该卡片无权重接口"); }
+                else if (st) { dotFor(st, ph); setFixed("dashState", "所选 " + (td.model || td.card || selTarget) + " · " + st + (td.loaded ? " · loaded" : " · unloaded") + (td.active ? " · active" : "")); setFixed("dashModel", td.model || td.card || selTarget); }
+                else { setFixed("dashState", "所选 " + (td.card || td.model || selTarget) + " · 状态未知"); }
+              }
+            } catch (e) {}
+          }
+        } catch (e) { setFixed("dashState", "状态 读取失败"); dotFor("down"); } finally { llmDashBusy = false; }
+      }
+
+      async function llmCfgLoad(){
+        try { var r = await fetch("/api/llm/config", { cache: "no-store" }); var d = await r.json(); if (d.ok) $("llmTtl").value = d.ttlSec; } catch (e) {}
+      }
+
+      $("llmTtlSave").onclick = async function(){
+        var v = Number($("llmTtl").value);
+        try { var r = await fetch("/api/llm/config", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ ttlSec: v }) }); var d = await r.json(); setTxt("llmCfgMsg", d.ok ? ("TTL 已保存: " + d.ttlSec + "s") : ("ERR " + (d.error || r.status))); } catch(e) { setTxt("llmCfgMsg", "ERR " + e); }
+      };
+      $("llmModelSelect").onchange = async function(){
+        llmTargetSel = $("llmModelSelect").value;
+        llmLastSwitchDone = "";
+        setTxt("llmCfgMsg", "正在切换卡片…");
+        try {
+          var r = await fetch("/api/llm/model", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ model: llmTargetSel }) });
+          var d = await r.json();
+          if (!r.ok || !d.ok) throw new Error((d && d.error) || ("HTTP " + r.status));
+          setTxt("llmCfgMsg", d.switching ? ("正在切换并加载：" + (d.target || llmTargetSel)) : ("已选: " + (d.target || d.model)));
+        } catch(e) { setTxt("llmCfgMsg", "ERR " + (e.message || e)); }
+        llmDashRefresh();
+      };
+      $("llmLoadBtn").onclick = async function(){
+        setTxt("llmCfgMsg", "加载中…");
+        try {
+          var r = await fetch("/api/llm/load", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ target: $("llmModelSelect").value }) });
+          var d = await r.json();
+          setTxt("llmCfgMsg", d.ok ? (d.switching ? ("正在切换并加载：" + (d.target || "")) : "加载请求已发") : ("ERR " + JSON.stringify(d).slice(0,120)));
+        } catch(e) { setTxt("llmCfgMsg", "ERR " + e); }
+        setTimeout(llmDashRefresh, 500);
+      };
+      $("llmUnloadBtn").onclick = async function(){
+        setTxt("llmCfgMsg", "卸载中…");
+        try { var r = await fetch("/api/llm/unload", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ target: $("llmModelSelect").value }) }); var d = await r.json(); setTxt("llmCfgMsg", d.ok ? "已卸载权重（下一个请求会自动加载）" : ("ERR " + JSON.stringify(d).slice(0,120))); } catch(e) { setTxt("llmCfgMsg", "ERR " + e); }
+        setTimeout(llmDashRefresh, 800);
+      };
+
+      llmCfgLoad(); llmDashRefresh(); llmModelsLoad();
+      setInterval(llmDashRefresh, 3000);
+    })();
+  </script>
+  </body>
+</html>

@@ -1,0 +1,74 @@
+# harmony local stack (C:/Users/qq939/Downloads/harmony) - frpc + hub + edge
+name: harmony
+
+services:
+  frpc:
+    image: fatedier/frpc:v0.65.0
+    container_name: harmony-frpc
+    restart: always
+    network_mode: host
+    volumes:
+      - ./frp:/etc/frp
+    command: ["-c", "/etc/frp/frpc-harmony.ini"]
+
+  hub:
+    image: harmony-hub:latest
+    container_name: harmony-hub
+    restart: always
+    working_dir: /harmony
+    environment:
+      HARMONY_CONTROL_TOKEN: CHANGE_ME
+      HARMONY_NODE_BIN: node
+      HARMONY_DOCKER_BIN: docker
+      HARMONY_COLIMA_BIN: /bin/true
+      HARMONY_GIT_BIN: /usr/bin/git
+      HARMONY_TOOL_PATH: /usr/local/bin:/usr/bin:/bin:/sbin:/usr/sbin
+      HARMONY_DOCKER_HUB_URL: http://host.docker.internal:20000
+      HARMONY_HOST_ROOT: C:/Users/qq939/Downloads/harmony
+      HARMONY_CARDS_LOCK: /harmony/state/harmony-cards.lock
+      HARMONY_CARD_HOST: 0.0.0.0
+      HARMONY_LLM_AI4090_BASE_URL: http://ai4090.dimond.top/v1
+      HARMONY_LLM_PROFILE_DEFAULT: harmony-llm
+      HUB_BIND: 0.0.0.0
+      HOME: /harmony
+      TMPDIR: /harmony/tmp
+      LANG: C.UTF-8
+    volumes:
+      - .:/harmony
+      - /var/run/docker.sock:/var/run/docker.sock
+    ports:
+      - "20000:19080"
+    command: ["sh", "-c", "node ensure-cards.js >> logs/ensure.log 2>&1; (while true; do sleep 60; node ensure-cards.js >> logs/ensure.log 2>&1 || true; done) & exec node hub.js"]
+
+  harmony-llm:
+    image: harmony-hub:latest
+    container_name: harmony-llm
+    restart: always
+    working_dir: /harmony
+    environment:
+      HARMONY_CONTROL_TOKEN: CHANGE_ME
+      HOME: /harmony
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - .:/harmony
+    ports:
+      - "20001:8082"
+    command: ["node", "harmony-llm.js"]
+
+  edge:
+    image: harmony-hub:latest
+    container_name: harmony-edge
+    restart: always
+    working_dir: /harmony
+    environment:
+      HARMONY_UPSTREAM_HOST: hub
+      HARMONY_DOCKER_CARD_HOST: host.docker.internal
+      EDGE_HTTP_BIND: 0.0.0.0
+      HOME: /harmony
+    volumes:
+      - .:/harmony
+    ports:
+      - "8443:8443"
+      - "127.0.0.1:8080:8080"
+    command: ["node", "edge.js"]

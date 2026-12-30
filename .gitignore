@@ -1,0 +1,16 @@
+state/
+logs/
+backups/
+workspaces/
+models/
+llm-data/
+node/
+node_modules/
+certs/
+tmp/
+*.bak-*
+*.log
+*.gguf
+*.exe
+*.tar
+.env

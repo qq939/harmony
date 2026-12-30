@@ -1,0 +1,7 @@
+{
+  "name": "harmony-mvp",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Native-process HUBCARD/harmony topology MVP for macOS test",
+  "main": "hub.js"
+}
