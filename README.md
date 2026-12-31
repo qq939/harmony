@@ -40,3 +40,21 @@ Current profile: harmony-llm (state/llm-profile.json).
 - HARMONY_LLM_HARMONY_LLM_KEY / HARMONY_LLM_AI4090_KEY / HARMONY_LLM_GPU_KEY / HARMONY_LLM_MAC_KEY：各 LLM 出口 key
 - HARMONY_LLM_MINIMAX_CN_KEY / HARMONY_LLM_DEEPSEEK_V41_FLASH_KEY：云端模型 key
 - frp/frpc-harmony.ini 的 token 部署时替换 CHANGE_ME
+
+## frpc 规则管理（2026-12-31）
+
+2026-12-31 起 harness 与 harmony 各用独立 frpc：harness 走 `hermit-frpc` /
+`frpc-harness.ini`（端口 `<20000`），harmony 走 `harmony-frpc` /
+`frpc-harmony.ini`（端口 `2xxxx`）。
+
+- `frpc.js` 在 hub 进程内按 `state/cards.json` 对账：卡片主端口和
+  `extraPorts` 中 `20000-29999` 的宿主端口写入 `[harness-<port>]` 段，
+  卡片删除/端口移除后同步删段；改动后重启 `harmony-frpc` 并检查日志
+  `start proxy success`，失败自动回滚。
+- 触发点：建卡、删卡、端口弹窗保存、发现扫描（API 扫描与周期 discovery）、
+  hub 启动。
+- 可调环境变量：`HARMONY_FRPC_CONFIG`（默认 `<root>/frp/frpc-harmony.ini`）、
+  `HARMONY_FRPC_CONTAINER`（默认 `harmony-frpc`）、
+  `HARMONY_FRPC_PORT_MIN` / `HARMONY_FRPC_PORT_MAX`（默认 20000 / 29999）。
+- `GET` 调试：在 hub 容器内执行
+  `node -e 'console.log(require("/harmony/frpc.js").getRules())'`。

@@ -6,6 +6,7 @@ const https = require("https");
 const fs = require("fs");
 const path = require("path");
 const rt = require("./cards.js");
+const frpc = require("./frpc.js");
 
 const ROOT = rt.ROOT;
 const WORKSPACES = rt.WORKSPACES;
@@ -925,6 +926,7 @@ async function createCard(body) {
         throw createError("native card failed to start" + (logs ? ": " + logs.slice(-600) : ""), 502);
       }
       card.updatedAt = rt.nowIso(); cards[name] = card; rt.saveCards(cards);
+      frpc.schedule("create:" + name);
       return { card, status: st.status, health: st.health, requested_name: rawName };
     } catch (e) {
       rt.revokeToken(name);
@@ -1020,6 +1022,7 @@ async function deleteAgent(name) {
     rt.revokeToken(name);
     const tools = rt.loadTools(); if (tools[name]) { delete tools[name]; rt.saveTools(tools); }
     delete cards[name]; rt.saveCards(cards);
+    frpc.schedule("delete:" + name);
     return { card, removed: res.removed, warning: res.warning || null };
   }, 90000);
 }
@@ -1260,6 +1263,7 @@ async function updatePorts(name, ports) {
   const prev = saved.prev;
   if (saved.native) {
     portsJobs.set(name, { status: "done", steps: ["native 卡片不重建进程；附加端口需业务进程自行监听（hub 仅记录映射）"], error: null, startedAt: rt.nowIso(), finishedAt: rt.nowIso() });
+    frpc.schedule("ports:" + name);
     return { ok: true, mappings: clean };
   }
   const job = { status: "running", steps: ["保存端口配置"], error: null, startedAt: rt.nowIso() };
@@ -1276,9 +1280,11 @@ async function updatePorts(name, ports) {
         if (st.health !== "healthy") job.steps.push("注意：/health 未在 30s 内返回 200");
         job.status = "done"; job.finishedAt = rt.nowIso();
       }, 240000);
+      frpc.schedule("ports:" + name);
     } catch (e) {
       job.status = "error"; job.error = String(e && e.message || e); job.finishedAt = rt.nowIso();
       try { await rt.withLock(async () => { const cur = rt.loadCards(); if (cur[name]) { cur[name].extraPorts = prev; rt.saveCards(cur); } }, 240000); } catch {}
+      frpc.schedule("ports:" + name);
     }
   })();
   return { ok: true, mappings: clean, job };
@@ -1518,6 +1524,7 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/discovery/scan" && method === "POST") {
       const body = await readJsonBody(req);
       const r = await rt.discoverCards({ clearIgnore: body.clearIgnore === true || body.rediscover === true, reason: "api" });
+      frpc.schedule("discovery:api");
       return send(res, 200, JSON.stringify({ ok: true, ...r }));
     }
     if (p === "/api/discovery/ignored" && method === "DELETE") {
@@ -2202,6 +2209,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 server.listen(PORT, process.env.HUB_BIND || "127.0.0.1", () => console.log("hub listening on", PORT, "llm profile", currentLlmProfile(), "discovery", rt.DISCOVERY_RANGES.map(r => r[0] + "-" + r[1]).join(",")));
+frpc.schedule("startup");
 
 // Periodic discovery of agent-created background containers / services (idempotent, lock-protected).
 // Also triggered by ensure-cards.js every 60s; POST /api/discovery/scan forces an immediate scan.
@@ -2211,6 +2219,7 @@ function startDiscoveryLoop() {
   const run = async (reason) => {
     try {
       const r = await rt.discoverCards({ reason });
+      frpc.schedule("discovery:" + reason);
       if (r.added.length || r.updated.length || r.removed.length) {
         console.log("[" + rt.tag() + "] discovery(" + reason + "): +[" + r.added.join(",") + "] ~[" + r.updated.join(",") + "] -[" + r.removed.join(",") + "]");
       }
